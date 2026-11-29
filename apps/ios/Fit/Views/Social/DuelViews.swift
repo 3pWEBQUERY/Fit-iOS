@@ -14,31 +14,29 @@ enum DuelText {
     }
 
     /// Stand in einem Satz, z. B. «Mia führt» oder «Unentschieden».
-    static func standing(_ duel: DuelDTO) -> String {
+    /// - Parameter personal: `true` spricht die eigene Seite mit «Du» an. Für
+    ///   alles, was andere sehen (geteiltes Bild, Beitragstext), `false`.
+    static func standing(_ duel: DuelDTO, personal: Bool = true) -> String {
         switch duel.state {
         case .pending:
-            return duel.isIncomingInvitation
+            return personal && duel.isIncomingInvitation
                 ? "\(duel.creator.user.displayName) fordert dich heraus"
                 : "Wartet auf \(duel.opponent.user.displayName)"
         case .declined: return "Abgelehnt"
         case .cancelled: return "Zurückgezogen"
         case .active:
             guard let leader = duel.leader else { return "Gleichstand" }
-            return "\(name(leader, in: duel)) \(isMe(leader, in: duel) ? "führst" : "führt")"
+            return personal && isMe(leader, in: duel) ? "Du führst" : "\(leader.user.displayName) führt"
         case .finished:
             if duel.isTie { return "Unentschieden" }
             guard let leader = duel.leader else { return "Beendet" }
-            return "\(name(leader, in: duel)) \(isMe(leader, in: duel) ? "hast" : "hat") gewonnen"
+            return personal && isMe(leader, in: duel) ? "Du hast gewonnen" : "\(leader.user.displayName) hat gewonnen"
         case nil: return "Beendet"
         }
     }
 
     private static func isMe(_ side: DuelSide, in duel: DuelDTO) -> Bool {
         duel.sides?.me.user.id == side.user.id
-    }
-
-    private static func name(_ side: DuelSide, in duel: DuelDTO) -> String {
-        isMe(side, in: duel) ? "Du" : side.user.displayName
     }
 }
 
@@ -47,6 +45,8 @@ enum DuelText {
 struct DuelCardView: View {
     let duel: DuelDTO
     let appName: String
+    /// `false` für das Bild, das andere sehen: Namen statt «Du».
+    var personal = true
 
     var body: some View {
         ZStack {
@@ -75,7 +75,7 @@ struct DuelCardView: View {
                         .padding(.top, 34)
                     side(duel.opponent)
                 }
-                Text(DuelText.standing(duel))
+                Text(DuelText.standing(duel, personal: personal))
                     .font(.system(size: 19, weight: .bold, design: .rounded))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
@@ -126,7 +126,7 @@ struct DuelCardView: View {
         return "Wettkampf \(metric?.title ?? ""), \(DuelText.period(duel)). "
             + "\(duel.creator.user.displayName): \(DuelText.score(duel.creator.score, metric: metric)) \(metric?.unit ?? ""). "
             + "\(duel.opponent.user.displayName): \(DuelText.score(duel.opponent.score, metric: metric)) \(metric?.unit ?? ""). "
-            + DuelText.standing(duel)
+            + DuelText.standing(duel, personal: personal)
     }
 }
 
@@ -442,7 +442,9 @@ struct DuelDetailView: View {
     }
 
     private func render(_ duel: DuelDTO) -> UIImage? {
-        let renderer = ImageRenderer(content: DuelCardView(duel: duel, appName: environment.config.appName))
+        let renderer = ImageRenderer(
+            content: DuelCardView(duel: duel, appName: environment.config.appName, personal: false)
+        )
         renderer.scale = 3
         return renderer.uiImage
     }
@@ -460,7 +462,7 @@ struct DuelDetailView: View {
             let mediaID = try await environment.images.upload(data, purpose: .post, api: environment.api)
             _ = try await environment.community.createPost(
                 NewPost(
-                    id: UUID(), kind: .duel, text: DuelText.standing(duel), imageId: mediaID,
+                    id: UUID(), kind: .duel, text: DuelText.standing(duel, personal: false), imageId: mediaID,
                     payload: [
                         "metric": .text(duel.metric),
                         "creatorScore": .number(duel.creator.score),

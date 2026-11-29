@@ -206,7 +206,7 @@ struct UserProfileView: View {
                         Button {
                             showsDuel = true
                         } label: {
-                            Label("Herausfordern", systemImage: "flag.2.crossed").frame(maxWidth: .infinity)
+                            Text("Herausfordern").lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                     }

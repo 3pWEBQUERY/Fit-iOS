@@ -491,6 +491,8 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertEqual(duels.running.count, 1)
         XCTAssertTrue(duels.invitations.isEmpty)
         XCTAssertEqual(DuelText.standing(duels.duels[0]), "Du führst")
+        // Was andere sehen (geteiltes Bild, Beitragstext), nennt den Namen.
+        XCTAssertEqual(DuelText.standing(duels.duels[0], personal: false), "Lena führt")
     }
 
     func testSocialViewsRender() async throws {
