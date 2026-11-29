@@ -297,6 +297,102 @@ final class APIClient: @unchecked Sendable {
         )
     }
 
+    // MARK: - Folgen und Profile
+
+    private struct UserEnvelope: Decodable { let user: UserProfileDTO }
+    private struct UsersEnvelope: Decodable { let users: [UserSummary] }
+
+    func user(id: UUID) async throws -> UserProfileDTO {
+        let envelope: UserEnvelope = try await send("GET", "api/v1/users/\(id.apiString)")
+        return envelope.user
+    }
+
+    func searchUsers(_ query: String, limit: Int = 20) async throws -> [UserSummary] {
+        let envelope: UsersEnvelope = try await send(
+            "GET", "api/v1/users/search",
+            query: [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: String(limit))]
+        )
+        return envelope.users
+    }
+
+    func setFollow(userID: UUID, following: Bool) async throws -> FollowState {
+        try await send(following ? "PUT" : "DELETE", "api/v1/users/\(userID.apiString)/follow")
+    }
+
+    func following() async throws -> [UserSummary] {
+        let envelope: UsersEnvelope = try await send("GET", "api/v1/me/following")
+        return envelope.users
+    }
+
+    func followers() async throws -> [UserSummary] {
+        let envelope: UsersEnvelope = try await send("GET", "api/v1/me/followers")
+        return envelope.users
+    }
+
+    // MARK: - Stories
+
+    /// Stories der letzten 24 Stunden. Ohne `scope` gilt die Einstellung im Profil.
+    func stories(scope: StoryScope? = nil) async throws -> StoriesResponse {
+        let query = scope.map { [URLQueryItem(name: "scope", value: $0.queryValue)] } ?? []
+        return try await send("GET", "api/v1/stories", query: query)
+    }
+
+    func markStoriesSeen(postIDs: [UUID]) async throws {
+        struct Body: Encodable { let postIds: [String] }
+        guard !postIDs.isEmpty else { return }
+        try await sendRaw("POST", "api/v1/stories/seen", body: Body(postIds: postIDs.prefix(50).map(\.apiString)))
+    }
+
+    // MARK: - Wettkämpfe
+
+    private struct DuelEnvelope: Decodable { let duel: DuelDTO }
+    private struct DuelsEnvelope: Decodable { let duels: [DuelDTO] }
+
+    func duels(today: Day) async throws -> [DuelDTO] {
+        let envelope: DuelsEnvelope = try await send(
+            "GET", "api/v1/duels", query: [URLQueryItem(name: "today", value: today.value)]
+        )
+        return envelope.duels
+    }
+
+    func duel(id: UUID, today: Day) async throws -> DuelDTO {
+        let envelope: DuelEnvelope = try await send(
+            "GET", "api/v1/duels/\(id.apiString)", query: [URLQueryItem(name: "today", value: today.value)]
+        )
+        return envelope.duel
+    }
+
+    func createDuel(_ duel: NewDuel) async throws -> DuelDTO {
+        let envelope: DuelEnvelope = try await send("POST", "api/v1/duels", body: duel)
+        return envelope.duel
+    }
+
+    func respondToDuel(id: UUID, accept: Bool) async throws -> DuelDTO {
+        let envelope: DuelEnvelope = try await send(
+            "POST", "api/v1/duels/\(id.apiString)/\(accept ? "accept" : "decline")", body: NoBody()
+        )
+        return envelope.duel
+    }
+
+    func cancelDuel(id: UUID) async throws {
+        try await sendRaw("DELETE", "api/v1/duels/\(id.apiString)")
+    }
+
+    // MARK: - Mitteilungen
+
+    private struct PushDeviceBody: Encodable {
+        let token: String
+        let environment: PushEnvironment?
+    }
+
+    func registerPushDevice(token: String, environment: PushEnvironment) async throws {
+        try await sendRaw("PUT", "api/v1/push/device", body: PushDeviceBody(token: token, environment: environment))
+    }
+
+    func unregisterPushDevice(token: String) async throws {
+        try await sendRaw("DELETE", "api/v1/push/device", body: PushDeviceBody(token: token, environment: nil))
+    }
+
     // MARK: - Community
 
     func feed(cursor: String?, challengeID: UUID? = nil) async throws -> FeedPage {

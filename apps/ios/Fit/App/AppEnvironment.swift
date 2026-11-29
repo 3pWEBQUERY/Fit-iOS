@@ -17,6 +17,7 @@ final class AppEnvironment {
     let openFoodFacts: OpenFoodFactsService
     let community: CommunityRepository
     let achievements: AchievementCenter
+    let push: PushService
 
     /// - Parameter transport: Netzwerkzugriff; Tests setzen hier eine Attrappe ein.
     init(
@@ -42,6 +43,7 @@ final class AppEnvironment {
         self.health = HealthKitService()
         self.openFoodFacts = OpenFoodFactsService(transport: transport, userAgent: config.userAgent)
         self.community = APICommunityRepository(api: api)
+        self.push = PushService(api: api, keychain: keychain)
         let achievements = AchievementCenter(store: store)
         self.achievements = achievements
         // Nach jeder lokalen Änderung prüfen, ob ein Erfolg dazugekommen ist.
@@ -56,6 +58,11 @@ final class AppEnvironment {
             await health.refresh()
         }
         await sync.syncNow()
+        // Mitteilungen: Token auffrischen, falls erlaubt und gewünscht.
+        let profile = store.profile()
+        if profile.onboardingCompletedAt != nil, profile.pushScope != .off {
+            await push.activate(prompt: false)
+        }
     }
 
     /// Löscht das Konto auf dem Server und alle Daten auf diesem Gerät.

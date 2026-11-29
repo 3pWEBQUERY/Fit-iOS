@@ -14,6 +14,11 @@ final class ProfileRecord {
     var appleLinked: Bool
     /// E-Mail-Adresse, falls das Konto eine Anmeldung mit Passwort hat.
     var email: String?
+    /// Profilbild (Medien-ID).
+    var avatarID: UUID?
+    /// Wessen Stories gezeigt werden und wofür es Mitteilungen gibt.
+    var storyScopeRaw: String?
+    var pushScopeRaw: String?
     var birthYear: Int?
     var sexRaw: String?
     var heightCm: Double?
@@ -53,6 +58,16 @@ final class ProfileRecord {
     var goal: Goal? {
         get { goalRaw.flatMap(Goal.init(rawValue:)) }
         set { goalRaw = newValue?.rawValue }
+    }
+
+    var storyScope: StoryScope {
+        get { storyScopeRaw.flatMap(StoryScope.init(rawValue:)) ?? .following }
+        set { storyScopeRaw = newValue.rawValue }
+    }
+
+    var pushScope: PushScope {
+        get { pushScopeRaw.flatMap(PushScope.init(rawValue:)) ?? .following }
+        set { pushScopeRaw = newValue.rawValue }
     }
 }
 

@@ -76,6 +76,11 @@ struct MediaImage: View {
     let mediaID: UUID?
     var pendingFile: String?
     var accessibilityText: String = "Foto"
+    /// `.fit` zeigt das ganze Bild (Story-Ansicht), `.fill` füllt die Fläche.
+    var contentMode: ContentMode = .fill
+    /// Ohne Platzhalter: Bis das Bild da ist (oder wenn es fehlt), bleibt die
+    /// Fläche leer und zeigt, was darunter liegt (Profilbilder: die Initialen).
+    var showsPlaceholder = true
 
     @State private var image: UIImage?
     @State private var failed = false
@@ -85,8 +90,10 @@ struct MediaImage: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: contentMode)
                     .accessibilityLabel(accessibilityText)
+            } else if !showsPlaceholder {
+                Color.clear.accessibilityHidden(true)
             } else if failed {
                 Image(systemName: "photo")
                     .foregroundStyle(.secondary)
@@ -97,7 +104,7 @@ struct MediaImage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.tertiarySystemFill))
+        .background(contentMode == .fill && showsPlaceholder ? Color(.tertiarySystemFill) : .clear)
         .task(id: taskID) {
             await load()
         }

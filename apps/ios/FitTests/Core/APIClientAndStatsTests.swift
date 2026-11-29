@@ -100,6 +100,82 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(request.url?.path, "/api/v1/auth/apple")
     }
 
+    func testDecodesStoriesWithSingleAuthorAndDuelGroup() async throws {
+        let transport = StubTransport()
+        transport.enqueue(json: """
+        {"scope":"following","groups":[
+          {"id":"user:11111111-1111-4111-8111-111111111111","authors":[{"id":"11111111-1111-4111-8111-111111111111","displayName":"Lena","avatarId":null}],
+           "duel":null,"seen":false,"latestAt":"2026-11-29T10:00:00.000Z",
+           "items":[{"id":"33333333-3333-4333-8333-333333333333","createdAt":"2026-11-29T10:00:00.000Z","kind":"ACHIEVEMENT","text":null,"imageId":null,
+             "payload":{"key":"water_goal_first"},"challengeId":null,"duelId":null,
+             "author":{"id":"11111111-1111-4111-8111-111111111111","displayName":"Lena","avatarId":null},"mine":false,"likeCount":2,"commentCount":0,"likedByMe":false}]},
+          {"id":"duel:44444444-4444-4444-8444-444444444444","authors":[{"id":"11111111-1111-4111-8111-111111111111","displayName":"Lena","avatarId":null},{"id":"22222222-2222-4222-8222-222222222222","displayName":"Marco","avatarId":"55555555-5555-4555-8555-555555555555"}],
+           "duel":{"id":"44444444-4444-4444-8444-444444444444","createdAt":"2026-11-28T09:00:00.000Z","metric":"TRAINING_VOLUME_KG","startDate":"2026-11-28","endDate":"2026-11-28","status":"FINISHED",
+             "creator":{"user":{"id":"11111111-1111-4111-8111-111111111111","displayName":"Lena","avatarId":null},"score":4200},
+             "opponent":{"user":{"id":"22222222-2222-4222-8222-222222222222","displayName":"Marco","avatarId":"55555555-5555-4555-8555-555555555555"},"score":3900.5},
+             "winnerId":"11111111-1111-4111-8111-111111111111","isTie":false,"mine":null},
+           "seen":true,"latestAt":"2026-11-29T08:00:00.000Z","items":[]}
+        ]}
+        """)
+        let response = try await makeClient(transport).stories(scope: .following)
+        XCTAssertEqual(transport.requests.first?.url?.query, "scope=following")
+        XCTAssertEqual(response.groups.count, 2)
+        let single = response.groups[0]
+        XCTAssertEqual(single.title, "Lena")
+        XCTAssertFalse(single.seen)
+        XCTAssertEqual(single.items.first?.kind, "ACHIEVEMENT")
+        let duelGroup = response.groups[1]
+        XCTAssertEqual(duelGroup.title, "Lena & Marco")
+        let duel = try XCTUnwrap(duelGroup.duel)
+        XCTAssertEqual(duel.state, .finished)
+        XCTAssertEqual(duel.challengeMetric, .trainingVolumeKg)
+        XCTAssertEqual(duel.leader?.user.displayName, "Lena")
+        XCTAssertNil(duel.sides, "Als Zuschauer gibt es keine eigene Seite")
+        XCTAssertNotNil(duelGroup.authors[1].avatarId)
+    }
+
+    func testFollowDuelAndPushCallsUseTheAgreedPathsAndBodies() async throws {
+        let transport = StubTransport()
+        let userID = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let duelID = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+        let duelJSON = """
+        {"duel":{"id":"44444444-4444-4444-8444-444444444444","createdAt":"2026-11-29T09:00:00.000Z","metric":"WORKOUTS","startDate":"2026-11-29","endDate":"2026-12-05","status":"PENDING",
+        "creator":{"user":{"id":"11111111-1111-4111-8111-111111111111","displayName":"Lena","avatarId":null},"score":0},
+        "opponent":{"user":{"id":"22222222-2222-4222-8222-222222222222","displayName":"Marco","avatarId":null},"score":0},
+        "winnerId":null,"isTie":false,"mine":"opponent"}}
+        """
+        transport.enqueue(json: #"{"followedByMe":true,"followerCount":3}"#)
+        transport.enqueue(status: 201, json: duelJSON)
+        transport.enqueue(json: duelJSON)
+        transport.enqueue(status: 204, json: "")
+        transport.enqueue(status: 204, json: "")
+        let client = makeClient(transport)
+
+        let follow = try await client.setFollow(userID: userID, following: true)
+        XCTAssertEqual(follow, FollowState(followedByMe: true, followerCount: 3))
+        let created = try await client.createDuel(
+            NewDuel(id: duelID, opponentId: userID, metric: .workouts, startDate: Day("2026-11-29")!, endDate: Day("2026-12-05")!)
+        )
+        XCTAssertTrue(created.isIncomingInvitation)
+        XCTAssertEqual(created.sides?.me.user.displayName, "Marco")
+        _ = try await client.respondToDuel(id: duelID, accept: true)
+        try await client.markStoriesSeen(postIDs: [duelID])
+        try await client.registerPushDevice(token: "abcdef0123456789abcdef0123456789", environment: .sandbox)
+
+        XCTAssertEqual(transport.requests.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }, [
+            "PUT /api/v1/users/22222222-2222-4222-8222-222222222222/follow",
+            "POST /api/v1/duels",
+            "POST /api/v1/duels/44444444-4444-4444-8444-444444444444/accept",
+            "POST /api/v1/stories/seen",
+            "PUT /api/v1/push/device",
+        ])
+        let duelBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(transport.requests[1].httpBody)) as? [String: Any])
+        XCTAssertEqual(duelBody["metric"] as? String, "WORKOUTS")
+        XCTAssertEqual(duelBody["startDate"] as? String, "2026-11-29")
+        let pushBody = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(transport.requests[4].httpBody)) as? [String: String])
+        XCTAssertEqual(pushBody, ["token": "abcdef0123456789abcdef0123456789", "environment": "sandbox"])
+    }
+
     func testAuthorizedRequestsSendBearerToken() async throws {
         let transport = StubTransport()
         transport.enqueue(json: #"{"cursor":"42","hasMore":false,"serverTime":"2026-11-29T10:00:00.000Z","changes":{"profile":null,"foods":[],"recipes":[],"recipeIngredients":[],"foodEntries":[],"waterEntries":[],"weightEntries":[],"workouts":[],"workoutExercises":[],"exerciseSets":[],"exercises":[],"guides":[]}}"#)

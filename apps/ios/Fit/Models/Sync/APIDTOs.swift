@@ -46,6 +46,7 @@ enum UploadPurpose: String, Encodable, Sendable {
     case food
     case recipe
     case post
+    case avatar
 }
 
 struct MediaLink: Decodable, Sendable {
@@ -54,9 +55,11 @@ struct MediaLink: Decodable, Sendable {
     let contentType: String
 }
 
-struct PostAuthor: Codable, Equatable, Hashable, Sendable {
+struct PostAuthor: Codable, Equatable, Hashable, Identifiable, Sendable {
     let id: UUID
     let displayName: String
+    /// Profilbild (Medien-ID) oder `nil`.
+    var avatarId: UUID? = nil
 }
 
 /// Kennzahl auf einer Share-Card (Zahl, Text oder Wahrheitswert).
@@ -94,6 +97,8 @@ struct PostDTO: Decodable, Equatable, Identifiable, Hashable, Sendable {
     let imageId: UUID?
     let payload: [String: PayloadValue]?
     let challengeId: UUID?
+    /// Wettkampf, zu dem der Beitrag gehört.
+    var duelId: UUID? = nil
     let author: PostAuthor
     let mine: Bool
     var likeCount: Int
@@ -113,6 +118,7 @@ struct NewPost: Encodable, Sendable {
     let imageId: UUID?
     let payload: [String: PayloadValue]?
     let challengeId: UUID?
+    var duelId: UUID? = nil
 }
 
 struct LikeState: Decodable, Equatable, Sendable {
@@ -166,4 +172,147 @@ struct NewReport: Encodable, Sendable {
     let targetId: UUID
     let reason: ReportReason
     let details: String?
+}
+
+// MARK: - Folgen, Stories, Wettkämpfe
+
+/// Person in Listen (Suche, Gefolgte, Follower).
+struct UserSummary: Decodable, Equatable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let displayName: String
+    var avatarId: UUID? = nil
+    var followedByMe: Bool
+
+    var author: PostAuthor { PostAuthor(id: id, displayName: displayName, avatarId: avatarId) }
+}
+
+/// Öffentliches Profil einer Person.
+struct UserProfileDTO: Decodable, Equatable, Identifiable, Sendable {
+    struct Badge: Decodable, Equatable, Sendable {
+        let key: String
+        let unlockedAt: Date
+    }
+
+    let id: UUID
+    let displayName: String
+    var avatarId: UUID? = nil
+    var followerCount: Int
+    let followingCount: Int
+    let postCount: Int
+    var followedByMe: Bool
+    let followsMe: Bool
+    let blockedByMe: Bool
+    let achievements: [Badge]
+}
+
+struct FollowState: Decodable, Equatable, Sendable {
+    let followedByMe: Bool
+    let followerCount: Int
+}
+
+/// Wessen Stories und Mitteilungen jemand sehen möchte.
+enum StoryScope: String, Codable, CaseIterable, Identifiable, Sendable {
+    case following = "FOLLOWING"
+    case everyone = "EVERYONE"
+
+    var id: String { rawValue }
+    /// Schreibweise im Query-Parameter.
+    var queryValue: String { rawValue.lowercased() }
+    var title: String { self == .following ? "Nur Gefolgte" : "Alle" }
+}
+
+enum PushScope: String, Codable, CaseIterable, Identifiable, Sendable {
+    case off = "OFF"
+    case following = "FOLLOWING"
+    case everyone = "EVERYONE"
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "Aus"
+        case .following: return "Nur Gefolgte"
+        case .everyone: return "Alle"
+        }
+    }
+}
+
+/// Eine Seite eines Wettkampfs zu zweit.
+struct DuelSide: Decodable, Equatable, Hashable, Sendable {
+    let user: PostAuthor
+    let score: Double
+}
+
+struct DuelDTO: Decodable, Equatable, Identifiable, Hashable, Sendable {
+    enum Status: String, Sendable {
+        case pending = "PENDING"
+        case active = "ACTIVE"
+        case declined = "DECLINED"
+        case cancelled = "CANCELLED"
+        case finished = "FINISHED"
+    }
+
+    let id: UUID
+    let createdAt: Date
+    let metric: String
+    let startDate: Day
+    let endDate: Day
+    /// Roh vom Server; unbekannte Werte gelten als beendet-ähnlich (siehe `state`).
+    let status: String
+    let creator: DuelSide
+    let opponent: DuelSide
+    let winnerId: UUID?
+    let isTie: Bool
+    /// `creator`, `opponent` oder `nil`, wenn man nicht teilnimmt.
+    let mine: String?
+
+    var state: Status? { Status(rawValue: status) }
+    var challengeMetric: ChallengeMetric? { ChallengeMetric(rawValue: metric) }
+    var isIncomingInvitation: Bool { state == .pending && mine == "opponent" }
+
+    /// Eigene Seite und die der anderen Person; `nil` als Zuschauerin oder Zuschauer.
+    var sides: (me: DuelSide, other: DuelSide)? {
+        switch mine {
+        case "creator": return (creator, opponent)
+        case "opponent": return (opponent, creator)
+        default: return nil
+        }
+    }
+
+    /// Wer führt bzw. gewonnen hat; `nil` bei Gleichstand oder vor dem Start.
+    var leader: DuelSide? {
+        guard state == .active || state == .finished, creator.score != opponent.score else { return nil }
+        return creator.score > opponent.score ? creator : opponent
+    }
+}
+
+struct NewDuel: Encodable, Sendable {
+    let id: UUID
+    let opponentId: UUID
+    let metric: ChallengeMetric
+    let startDate: Day
+    let endDate: Day
+}
+
+/// Stories einer Person oder eines Wettkampfs (zwei Personen) der letzten 24 Stunden.
+struct StoryGroup: Decodable, Equatable, Identifiable, Hashable, Sendable {
+    let id: String
+    let authors: [PostAuthor]
+    let duel: DuelDTO?
+    var seen: Bool
+    let latestAt: Date
+    let items: [PostDTO]
+
+    var title: String {
+        authors.map(\.displayName).joined(separator: " & ")
+    }
+}
+
+struct StoriesResponse: Decodable, Sendable {
+    let scope: String
+    let groups: [StoryGroup]
+}
+
+enum PushEnvironment: String, Encodable, Sendable {
+    case sandbox
+    case production
 }

@@ -9,7 +9,8 @@ extension ProfileRecord {
             birthYear: birthYear, sex: sex, heightCm: heightCm, activityLevel: activityLevel, goal: goal,
             calorieGoalKcal: calorieGoalKcal, proteinGoalG: proteinGoalG, carbsGoalG: carbsGoalG,
             fatGoalG: fatGoalG, waterGoalMl: waterGoalMl, weightGoalKg: weightGoalKg, consentAt: consentAt,
-            consentVersion: consentVersion, onboardingCompletedAt: onboardingCompletedAt, blocked: isBlocked
+            consentVersion: consentVersion, onboardingCompletedAt: onboardingCompletedAt, blocked: isBlocked,
+            avatarId: avatarID, storyScope: storyScope, pushScope: pushScope
         )
     }
 
@@ -19,6 +20,9 @@ extension ProfileRecord {
         displayName = dto.displayName
         appleLinked = dto.appleLinked ?? appleLinked
         email = dto.email
+        avatarID = dto.avatarId
+        if let scope = dto.storyScope { storyScope = scope }
+        if let scope = dto.pushScope { pushScope = scope }
         birthYear = dto.birthYear
         sex = dto.sex
         heightCm = dto.heightCm

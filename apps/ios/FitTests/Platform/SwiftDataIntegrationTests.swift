@@ -377,6 +377,132 @@ final class SwiftDataIntegrationTests: XCTestCase {
         try await render(AchievementShareView(definition: definition))
     }
 
+    // MARK: - Folgen, Stories, Wettkämpfe
+
+    private let miaID = "22222222-2222-4222-8222-222222222222"
+    private let meID = "11111111-1111-4111-8111-111111111111"
+    private let duelID = "33333333-3333-4333-8333-333333333333"
+
+    private var duelJSON: String {
+        let today = Day.today()
+        return """
+        {"id":"\(duelID)","createdAt":"2026-11-28T08:00:00.000Z","metric":"WORKOUTS",
+        "startDate":"\(today.adding(days: -2).value)","endDate":"\(today.adding(days: 4).value)","status":"ACTIVE",
+        "creator":{"user":{"id":"\(meID)","displayName":"Lena","avatarId":null},"score":3},
+        "opponent":{"user":{"id":"\(miaID)","displayName":"Mia","avatarId":null},"score":2},
+        "winnerId":null,"isTie":false,"mine":"creator"}
+        """
+    }
+
+    private func postJSON(id: String, author: String, name: String, kind: String, payload: String, duel: Bool = false) -> String {
+        let now = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-1800))
+        return """
+        {"id":"\(id)","createdAt":"\(now)","kind":"\(kind)","text":"Geschafft!","imageId":null,"payload":\(payload),
+        "challengeId":null,"duelId":\(duel ? "\"\(duelID)\"" : "null"),
+        "author":{"id":"\(author)","displayName":"\(name)","avatarId":null},
+        "mine":false,"likeCount":4,"commentCount":0,"likedByMe":false}
+        """
+    }
+
+    private func routeSocialServer() {
+        environment.keychain.setToken("konto-token")
+        let now = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-1800))
+        let badge = postJSON(
+            id: "44444444-4444-4444-8444-444444444444", author: miaID, name: "Mia",
+            kind: "ACHIEVEMENT", payload: #"{"key":"water_goal_first","title":"Erstes Wasserziel"}"#
+        )
+        let duelPost = postJSON(
+            id: "55555555-5555-4555-8555-555555555555", author: miaID, name: "Mia",
+            kind: "DUEL", payload: #"{"metric":"WORKOUTS","creatorScore":3,"opponentScore":2}"#, duel: true
+        )
+        transport.route("/api/v1/stories/seen", status: 204)
+        transport.route("/api/v1/stories", data: Data("""
+        {"scope":"following","groups":[
+        {"id":"duel:\(duelID)","authors":[{"id":"\(meID)","displayName":"Lena","avatarId":null},
+        {"id":"\(miaID)","displayName":"Mia","avatarId":null}],"duel":\(duelJSON),"seen":false,"latestAt":"\(now)","items":[\(duelPost)]},
+        {"id":"user:\(miaID)","authors":[{"id":"\(miaID)","displayName":"Mia","avatarId":null}],
+        "duel":null,"seen":false,"latestAt":"\(now)","items":[\(badge)]}]}
+        """.utf8))
+        transport.route("/follow", data: Data(#"{"followedByMe":true,"followerCount":8}"#.utf8))
+        transport.route("users/search", data: Data("""
+        {"users":[{"id":"\(miaID)","displayName":"Mia","avatarId":null,"followedByMe":false}]}
+        """.utf8))
+        transport.route("/api/v1/me/following", data: Data(#"{"users":[]}"#.utf8))
+        transport.route("/api/v1/users/\(miaID)", data: Data("""
+        {"user":{"id":"\(miaID)","displayName":"Mia","avatarId":null,"followerCount":7,"followingCount":3,"postCount":12,
+        "followedByMe":false,"followsMe":true,"blockedByMe":false,
+        "achievements":[{"key":"water_goal_first","unlockedAt":"2026-11-20T10:00:00.000Z"},
+        {"key":"first_workout","unlockedAt":"2026-11-21T10:00:00.000Z"},{"key":"unbekannt_neu","unlockedAt":"2026-11-22T10:00:00.000Z"}]}}
+        """.utf8))
+        transport.route("/api/v1/duels", data: Data("{\"duels\":[\(duelJSON)]}".utf8))
+    }
+
+    func testStoriesFollowingAndDuelsAgainstTheServerContract() async throws {
+        completeOnboarding()
+        // Ohne Mitteilungen fragt das Folgen nicht nach der Erlaubnis (im Test gäbe es niemanden, der antwortet).
+        store.profile().pushScope = .off
+        store.profile().storyScope = .everyone
+        store.save()
+        routeSocialServer()
+
+        let stories = StoriesViewModel()
+        await stories.load(environment: environment)
+        XCTAssertEqual(stories.groups.map(\.title), ["Lena & Mia", "Mia"])
+        XCTAssertEqual(stories.groups.first?.duel?.leader?.user.displayName, "Lena")
+        let request = try XCTUnwrap(transport.requests.last { $0.url?.path == "/api/v1/stories" })
+        XCTAssertEqual(request.url?.query, "scope=everyone")
+        stories.markSeen(stories.groups[1], environment: environment)
+        XCTAssertTrue(stories.groups[1].seen)
+        try await waitUntil { self.transport.requests.contains { $0.url?.path == "/api/v1/stories/seen" } }
+
+        let people = PeopleViewModel(environment: environment)
+        await people.loadFollowing()
+        people.query = "Mi"
+        try await waitUntil { !people.results.isEmpty }
+        await people.setFollowing(people.results[0], true)
+        XCTAssertEqual(people.following.map(\.displayName), ["Mia"])
+        XCTAssertTrue(people.results[0].followedByMe)
+        XCTAssertTrue(transport.requests.contains { $0.httpMethod == "PUT" && $0.url?.path.hasSuffix("/follow") == true })
+
+        let duels = DuelsViewModel()
+        await duels.load(environment: environment)
+        XCTAssertEqual(duels.running.count, 1)
+        XCTAssertTrue(duels.invitations.isEmpty)
+        XCTAssertEqual(DuelText.standing(duels.duels[0]), "Du führst")
+    }
+
+    func testSocialViewsRender() async throws {
+        completeOnboarding()
+        let profile = store.profile()
+        profile.displayName = "Lena"
+        profile.pushScope = .off
+        store.save()
+        routeSocialServer()
+
+        try await render(TodayView(), for: .milliseconds(1500), snapshot: "heute-stories")
+
+        let stories = StoriesViewModel()
+        await stories.load(environment: environment)
+        try await render(
+            StoryViewer(groups: stories.groups, startIndex: 0, onSeen: { _ in }), for: .milliseconds(900), snapshot: "story-wettkampf"
+        )
+        try await render(StoryViewer(groups: stories.groups, startIndex: 1, onSeen: { _ in }), snapshot: "story-erfolg")
+
+        let mia = try XCTUnwrap(UUID(uuidString: miaID))
+        try await render(
+            NavigationStack { UserProfileView(userID: mia, fallbackName: "Mia") }, for: .milliseconds(900), snapshot: "profil-person"
+        )
+        try await render(PeopleSearchView())
+
+        let duels = DuelsViewModel()
+        try await render(NavigationStack { DuelList(model: duels) }, for: .milliseconds(900), snapshot: "wettkaempfe")
+        let duel = try XCTUnwrap(UUID(uuidString: duelID))
+        try await render(NavigationStack { DuelDetailView(duelID: duel, model: duels) }, snapshot: "wettkampf")
+        try await render(NewDuelView(opponent: PostAuthor(id: mia, displayName: "Mia")))
+        try await render(Form { CommunitySettingsSection(profile: profile) }, snapshot: "community-einstellungen")
+        try await render(CommunityView())
+    }
+
     // MARK: - Ansichten rendern (führt ihre @Query-Abfragen wirklich aus)
 
     func testFoodSearchSheetRenders() async throws {

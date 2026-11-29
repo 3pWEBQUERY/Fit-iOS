@@ -43,6 +43,10 @@ struct ProfileDTO: Codable, Equatable, Sendable {
     /// Nur lesend vom Server: Anmeldung mit E-Mail und Passwort.
     var email: String? = nil
     var hasPassword: Bool? = nil
+    /// Profilbild und Einstellungen für Stories und Mitteilungen.
+    var avatarId: UUID? = nil
+    var storyScope: StoryScope? = nil
+    var pushScope: PushScope? = nil
 }
 
 struct FoodDTO: Codable, Equatable, Sendable {

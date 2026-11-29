@@ -175,11 +175,23 @@ enum PostKind: String, Codable, CaseIterable, Sendable {
     case duel = "DUEL"
 }
 
-enum ChallengeMetric: String, Codable, Sendable {
+enum ChallengeMetric: String, Codable, CaseIterable, Identifiable, Sendable {
     case trackingDays = "TRACKING_DAYS"
     case waterGoalDays = "WATER_GOAL_DAYS"
     case workouts = "WORKOUTS"
     case trainingVolumeKg = "TRAINING_VOLUME_KG"
+
+    var id: String { rawValue }
+
+    /// Worum es in einem Wettkampf mit dieser Kennzahl geht.
+    var title: String {
+        switch self {
+        case .trackingDays: return "Tage mit erfasstem Essen"
+        case .waterGoalDays: return "Tage mit erreichtem Wasserziel"
+        case .workouts: return "Abgeschlossene Workouts"
+        case .trainingVolumeKg: return "Bewegtes Gewicht"
+        }
+    }
 
     var unit: String {
         switch self {

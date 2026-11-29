@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct FitApp: App {
+    @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
     private let container: ModelContainer
     @State private var environment: AppEnvironment
 

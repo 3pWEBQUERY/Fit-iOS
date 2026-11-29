@@ -24,6 +24,7 @@ private struct TodayContent: View {
     @Query private var sets: [ExerciseSetRecord]
     @Query private var profiles: [ProfileRecord]
     @State private var model = TodayViewModel()
+    @State private var stories = StoriesViewModel()
     @State private var showsProfile = false
 
     let day: Day
@@ -69,6 +70,7 @@ private struct TodayContent: View {
         ScrollView {
             VStack(spacing: 16) {
                 SyncStatusBanner()
+                StoryRail(model: stories) { model.showsShareComposer = true }
                 DailyFlowerCard(metrics: metrics(for: summary))
                 CalorieCard(summary: summary, health: profile?.healthKitEnabled == true ? environment.health.today : nil)
                 MacroCard(summary: summary, profile: profile)
@@ -102,7 +104,9 @@ private struct TodayContent: View {
         .refreshable {
             await environment.sync.syncNow()
             await environment.health.refresh()
+            await stories.load(environment: environment)
         }
+        .task(id: profile?.storyScopeRaw) { await stories.load(environment: environment) }
         .sheet(isPresented: $model.showsShareComposer) {
             ShareCardComposerView(initialKind: .macros)
         }

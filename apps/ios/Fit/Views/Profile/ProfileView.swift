@@ -22,6 +22,7 @@ struct ProfileView: View {
                 if let profile = profiles.first {
                     nameSection
                     achievementsSection
+                    CommunitySettingsSection(profile: profile)
                     goalsSection(profile)
                     healthSection(profile)
                     accountSection(profile)
@@ -218,6 +219,8 @@ struct ProfileView: View {
                     ) {
                         Button("Abmelden", role: .destructive) {
                             Task {
+                                // Solange das Token noch gilt: keine Mitteilungen mehr an dieses Gerät.
+                                await environment.push.deactivate()
                                 await environment.sync.signOut()
                                 dismiss()
                             }

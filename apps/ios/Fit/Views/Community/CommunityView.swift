@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// Tab «Community»: Feed mit Beiträgen, Likes und Kommentaren sowie Challenges.
+/// Tab «Community»: Feed mit Beiträgen, Likes und Kommentaren, Challenges
+/// und Wettkämpfe zu zweit.
 struct CommunityView: View {
     private enum Mode: String, CaseIterable, Identifiable {
         case feed = "Feed"
         case challenges = "Challenges"
+        case duels = "Wettkämpfe"
         var id: String { rawValue }
     }
 
     @Environment(AppEnvironment.self) private var environment
     @State private var model: CommunityViewModel?
+    @State private var duels = DuelsViewModel()
     @State private var mode: Mode = .feed
     @State private var showsComposer = false
+    @State private var showsPeople = false
 
     var body: some View {
         NavigationStack {
@@ -24,6 +28,13 @@ struct CommunityView: View {
             }
             .navigationTitle("Community")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showsPeople = true
+                    } label: {
+                        Label("Personen finden", systemImage: "person.badge.plus")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         showsComposer = true
@@ -36,6 +47,9 @@ struct CommunityView: View {
                 ShareCardComposerView(initialKind: .macros) { post in
                     model?.insert(post)
                 }
+            }
+            .sheet(isPresented: $showsPeople) {
+                PeopleSearchView()
             }
         }
         .task {
@@ -63,6 +77,7 @@ struct CommunityView: View {
             switch mode {
             case .feed: FeedList(model: model, compose: { showsComposer = true })
             case .challenges: ChallengeList(model: model)
+            case .duels: DuelList(model: duels)
             }
         }
         .background(Theme.screenBackground)
@@ -141,12 +156,21 @@ struct PostCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(post.author.displayName).font(.headline)
-                    Text(post.createdAt.formatted(.relative(presentation: .named)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                NavigationLink {
+                    UserProfileView(userID: post.author.id, fallbackName: post.author.displayName)
+                } label: {
+                    HStack(spacing: 10) {
+                        AvatarView(name: post.author.displayName, mediaID: post.author.avatarId, size: 40)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(post.author.displayName).font(.headline)
+                            Text(post.createdAt.formatted(.relative(presentation: .named)))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Profil öffnen")
                 Spacer()
                 Menu {
                     if post.mine {
