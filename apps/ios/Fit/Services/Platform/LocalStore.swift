@@ -155,12 +155,19 @@ final class LocalStore: SyncLocalStore {
     // MARK: - Lebensmittelsuche auf dem Gerät
 
     /// Lokale Treffer für die Suche (Name oder Marke enthält den Begriff).
+    ///
+    /// Gefiltert wird in Swift, nicht in der Abfrage: SwiftData kann eine
+    /// Textsuche über das optionale Feld `brand` nicht nach SQL übersetzen und
+    /// bricht dann mit einer nicht abfangbaren Ausnahme ab. Der lokale Bestand
+    /// ist klein (eigene und zuletzt verwendete Lebensmittel).
     func searchFoods(_ term: String, limit: Int = 25) -> [FoodRecord] {
-        let descriptor = FetchDescriptor<FoodRecord>(
-            predicate: #Predicate { $0.name.localizedStandardContains(term) || ($0.brand ?? "").localizedStandardContains(term) },
-            sortBy: [SortDescriptor(\.name)]
-        )
-        return Array(((try? context.fetch(descriptor)) ?? []).prefix(limit))
+        let needle = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        let all = (try? context.fetch(FetchDescriptor<FoodRecord>(sortBy: [SortDescriptor(\.name)]))) ?? []
+        let matches = all.lazy.filter { food in
+            food.name.localizedStandardContains(needle) || (food.brand?.localizedStandardContains(needle) ?? false)
+        }
+        return Array(matches.prefix(limit))
     }
 
     func food(barcode: String) -> FoodRecord? {
