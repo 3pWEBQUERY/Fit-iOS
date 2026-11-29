@@ -48,7 +48,17 @@ export default defineRailway((ctx) => {
       // Entwicklungs-Branch. Nach dem ersten Merge: production → "main".
       branch: "claude/serene-hawking-4bd4ro",
     }),
-    build: "pnpm --filter web build",
+    build: {
+      buildCommand: "pnpm --filter web build",
+      // Nur Änderungen an der Web-App lösen ein Deployment aus, nicht an der iOS-App.
+      watchPatterns: [
+        "apps/web/**",
+        "content/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+      ],
+    },
     start: "pnpm --filter web start",
     preDeploy: "pnpm --filter web predeploy",
     healthcheck: "/api/health",

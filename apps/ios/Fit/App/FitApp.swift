@@ -16,12 +16,20 @@ struct FitApp: App {
         }
     }
 
+    /// Als Host der Unit-Tests zeigt die App nichts an und startet keinen
+    /// Abgleich, damit Testläufe keine Konten auf dem Server anlegen.
+    private static let isHostingTests = NSClassFromString("XCTestCase") != nil
+
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(environment)
-                .modelContainer(container)
-                .tint(Theme.accent)
+            if Self.isHostingTests {
+                Color.clear
+            } else {
+                RootView()
+                    .environment(environment)
+                    .modelContainer(container)
+                    .tint(Theme.accent)
+            }
         }
     }
 }
