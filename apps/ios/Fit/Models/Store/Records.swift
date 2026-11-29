@@ -12,6 +12,8 @@ final class ProfileRecord {
     var isRegistered: Bool
     var displayName: String?
     var appleLinked: Bool
+    /// E-Mail-Adresse, falls das Konto eine Anmeldung mit Passwort hat.
+    var email: String?
     var birthYear: Int?
     var sexRaw: String?
     var heightCm: Double?

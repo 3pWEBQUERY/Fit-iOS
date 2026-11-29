@@ -3,6 +3,8 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var model = OnboardingViewModel()
+    /// Vom ersten Schritt zurück zur Startseite.
+    var onBack: (() -> Void)?
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,10 @@ struct OnboardingView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Zurück") { model.back() }
                     }
+                } else if let onBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Zurück", action: onBack)
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -66,12 +72,11 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 20) {
             header(
-                "Willkommen bei \(environment.config.appName)",
-                "Erfasse Essen, Wasser, Training und Gewicht. Alles funktioniert auch ohne Internet."
+                "Bevor es losgeht",
+                "In wenigen Schritten richtest du \(environment.config.appName) für dich ein."
             )
 
             VStack(alignment: .leading, spacing: 12) {
-                Label("Kein Konto und kein Passwort nötig", systemImage: "person.crop.circle.badge.checkmark")
                 Label("Keine Werbung, kein Tracking", systemImage: "hand.raised")
                 Label("Export und Löschung jederzeit im Profil", systemImage: "square.and.arrow.up")
                 Label("Daten aus Apple Health bleiben auf deinem iPhone", systemImage: "heart.text.square")

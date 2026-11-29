@@ -13,6 +13,7 @@ struct ProfileView: View {
     @State private var model = ProfileViewModel()
     @State private var healthEnabled = false
     @State private var showsDeleteConfirmation = false
+    @State private var showsSignOutConfirmation = false
 
     var body: some View {
         NavigationStack {
@@ -24,6 +25,7 @@ struct ProfileView: View {
                     accountSection(profile)
                     dataSection
                     legalSection(profile)
+                    signOutSection(profile)
                     deleteSection
                     statusSection
                 }
@@ -146,6 +148,15 @@ struct ProfileView: View {
 
     private func accountSection(_ profile: ProfileRecord) -> some View {
         Section {
+            if let email = profile.email {
+                LabeledContent("E-Mail", value: email)
+            } else {
+                NavigationLink {
+                    AddCredentialsView()
+                } label: {
+                    Label("E-Mail und Passwort hinzufügen", systemImage: "envelope")
+                }
+            }
             if profile.appleLinked {
                 Label("Mit deiner Apple-ID gesichert", systemImage: "checkmark.shield")
             } else if model.isSigningIn {
@@ -168,13 +179,42 @@ struct ProfileView: View {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
         } header: {
-            Text("Konto sichern")
+            Text("Konto")
         } footer: {
             Text(
-                profile.appleLinked
-                    ? "Auf einem neuen Gerät meldest du dich hier mit derselben Apple-ID an und erhältst deine Daten zurück."
-                    : "Dein Konto ist anonym und an dieses Gerät gebunden. Mit deiner Apple-ID sicherst du es und kannst es auf einem neuen Gerät wiederherstellen. Name und E-Mail werden nicht abgefragt."
+                profile.appleLinked || profile.email != nil
+                    ? "Auf einem neuen Gerät meldest du dich auf der Startseite an und erhältst deine Daten zurück."
+                    : "Dein Konto ist anonym und an dieses Gerät gebunden. Mit E-Mail und Passwort oder deiner Apple-ID sicherst du es und findest deine Daten auf einem neuen Gerät wieder."
             )
+        }
+    }
+
+    /// Abmelden gibt es nur für Konten, in die man wieder hineinkommt.
+    @ViewBuilder
+    private func signOutSection(_ profile: ProfileRecord) -> some View {
+        if profile.email != nil || profile.appleLinked {
+            Section {
+                Button("Abmelden") { showsSignOutConfirmation = true }
+                    .confirmationDialog(
+                        "Auf diesem Gerät abmelden?",
+                        isPresented: $showsSignOutConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Abmelden", role: .destructive) {
+                            Task {
+                                await environment.sync.signOut()
+                                dismiss()
+                            }
+                        }
+                        Button("Abbrechen", role: .cancel) {}
+                    } message: {
+                        Text(
+                            environment.sync.pendingChanges > 0
+                                ? "Deine Daten werden von diesem Gerät entfernt und bleiben im Konto gespeichert. \(environment.sync.pendingChanges) Änderungen sind noch nicht gesendet; ohne Verbindung gehen sie verloren."
+                                : "Deine Daten werden von diesem Gerät entfernt und bleiben im Konto gespeichert."
+                        )
+                    }
+            }
         }
     }
 
@@ -300,6 +340,50 @@ struct ProfileView: View {
             if let authError = error as? ASAuthorizationError, authError.code == .canceled { return }
             model.signInFailed()
         }
+    }
+}
+
+/// E-Mail und Passwort zu einem anonymen Konto hinzufügen.
+struct AddCredentialsView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var model = AuthViewModel()
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("E-Mail-Adresse", text: $model.email)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Passwort", text: $model.password)
+                    .textContentType(.newPassword)
+            } footer: {
+                Text("Mindestens \(AuthViewModel.minimumPasswordLength) Zeichen. Danach kannst du dich auf jedem Gerät mit diesen Daten anmelden.")
+            }
+            if let message = model.errorMessage {
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                }
+            }
+            Section {
+                Button {
+                    Task {
+                        if await model.addCredentials(environment: environment) { dismiss() }
+                    }
+                } label: {
+                    if model.isWorking {
+                        ProgressView()
+                    } else {
+                        Text("Sichern").fontWeight(.semibold)
+                    }
+                }
+                .disabled(!model.canSubmit(.register))
+            }
+        }
+        .navigationTitle("E-Mail und Passwort")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

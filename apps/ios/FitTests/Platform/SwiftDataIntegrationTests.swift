@@ -34,6 +34,7 @@ final class SwiftDataIntegrationTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        environment.keychain.setToken(nil)
         environment = nil
         container = nil
     }
@@ -207,6 +208,98 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertEqual(entries.count, 1)
         XCTAssertEqual(entries.first?.totals.kcal ?? 0, 78, accuracy: 0.01)
         XCTAssertTrue(try store.hasPendingOperation(entity: .foodEntry, id: XCTUnwrap(entries.first?.id)))
+    }
+
+    // MARK: - Konto: registrieren, anmelden, abmelden
+
+    private let accountJSON = Data("""
+    {"token":"konto-token","privacyVersion":"2026-11-29","profile":{"id":"11111111-1111-4111-8111-111111111111",
+    "displayName":null,"appleLinked":false,"blocked":false,"email":"lena@example.ch","hasPassword":true}}
+    """.utf8)
+
+    func testRegisteringSignsTheDeviceInAndLeadsToSetup() async throws {
+        transport.route("/api/v1/auth/register", status: 201, data: accountJSON)
+        let model = AuthViewModel()
+        model.email = " Lena@Example.ch "
+        model.password = "kurz"
+        XCTAssertFalse(model.canSubmit(.register))
+        model.password = "ein-gutes-passwort"
+        XCTAssertTrue(model.canSubmit(.register))
+
+        let signedIn = await model.submit(.register, environment: environment)
+
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(environment.keychain.token, "konto-token")
+        let profile = store.profile()
+        XCTAssertTrue(profile.isRegistered)
+        XCTAssertEqual(profile.email, "lena@example.ch")
+        XCTAssertEqual(profile.id.uuidString.lowercased(), "11111111-1111-4111-8111-111111111111")
+        XCTAssertNil(profile.onboardingCompletedAt)
+        XCTAssertEqual(model.password, "")
+        // Die Adresse geht klein geschrieben und ohne Leerzeichen an den Server.
+        let request = try XCTUnwrap(transport.requests.first { $0.url?.path == "/api/v1/auth/register" })
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String])
+        XCTAssertEqual(body["email"], "lena@example.ch")
+    }
+
+    func testLoginReplacesLocalDataAndWrongPasswordShowsTheServerMessage() async throws {
+        completeOnboarding()
+        insertFood("Altes Lebensmittel", source: .custom, owned: true)
+        store.save()
+        transport.route(
+            "/api/v1/auth/login", status: 401,
+            data: Data(#"{"error":{"code":"invalid_credentials","message":"E-Mail-Adresse oder Passwort ist falsch."}}"#.utf8)
+        )
+        let model = AuthViewModel()
+        model.email = "lena@example.ch"
+        model.password = "falsch"
+        let failed = await model.submit(.login, environment: environment)
+        XCTAssertFalse(failed)
+        XCTAssertEqual(model.errorMessage, "E-Mail-Adresse oder Passwort ist falsch.")
+        XCTAssertNil(environment.keychain.token)
+        XCTAssertEqual(try store.context.fetchCount(FetchDescriptor<FoodRecord>()), 1)
+    }
+
+    func testSignOutRemovesTokenAndLocalData() async throws {
+        transport.route("/api/v1/auth/login", data: accountJSON)
+        let model = AuthViewModel()
+        model.email = "lena@example.ch"
+        model.password = "ein-gutes-passwort"
+        let signedIn = await model.submit(.login, environment: environment)
+        XCTAssertTrue(signedIn)
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 250))
+        store.save()
+
+        await environment.sync.signOut()
+
+        XCTAssertNil(environment.keychain.token)
+        XCTAssertEqual(try store.context.fetchCount(FetchDescriptor<WaterEntryRecord>()), 0)
+        XCTAssertEqual(try store.context.fetchCount(FetchDescriptor<ProfileRecord>()), 0)
+        XCTAssertTrue(transport.requests.contains { $0.url?.path == "/api/v1/auth/logout" })
+    }
+
+    func testPasswordResetRequestsCodeThenSignsIn() async throws {
+        transport.route("/api/v1/auth/password/forgot", data: Data(#"{"sent":true}"#.utf8))
+        transport.route("/api/v1/auth/password/reset", data: accountJSON)
+        let model = AuthViewModel()
+        model.email = "lena@example.ch"
+        await model.requestResetCode(environment: environment)
+        XCTAssertTrue(model.resetCodeSent)
+        XCTAssertNil(model.errorMessage)
+
+        model.resetCode = "123 456"
+        model.newPassword = "neues-passwort"
+        XCTAssertTrue(model.canResetPassword)
+        let done = await model.resetPassword(environment: environment)
+        XCTAssertTrue(done)
+        XCTAssertEqual(environment.keychain.token, "konto-token")
+    }
+
+    func testWelcomeAndSignInFormsRender() async throws {
+        try await render(WelcomeView {})
+        try await render(AuthSheet(mode: .register))
+        try await render(AuthSheet(mode: .login))
+        try await render(NavigationStack { PasswordResetView(email: "lena@example.ch") {} })
     }
 
     // MARK: - Ansichten rendern (führt ihre @Query-Abfragen wirklich aus)

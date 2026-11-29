@@ -147,9 +147,25 @@ final class SyncCoordinator {
         accountEndedNotice = false
     }
 
-    /// Übernimmt nach «Mit Apple anmelden» ein wiederhergestelltes Konto: Die
-    /// Daten dieses Geräts weichen denen des gesicherten Kontos.
-    func adoptRestoredAccount(token: String, profile: ProfileDTO) async {
+    /// Meldet dieses Gerät ab: Sitzung auf dem Server beenden und alle Daten
+    /// des Kontos vom Gerät entfernen. Das Konto selbst bleibt bestehen.
+    func signOut() async {
+        scheduled?.cancel()
+        // Vorher senden, was noch aussteht.
+        await syncNow()
+        try? await api.logout()
+        keychain.setToken(nil)
+        images.removeEverything()
+        store.wipePersonalData()
+        pendingChanges = 0
+        lastSyncAt = nil
+        accountBlocked = false
+        status = .idle
+    }
+
+    /// Übernimmt ein Konto nach Registrierung, Anmeldung oder Wiederherstellung:
+    /// Die Daten dieses Geräts weichen denen des Kontos.
+    func adoptAccount(token: String, profile: ProfileDTO) async {
         scheduled?.cancel()
         let healthKitEnabled = store.profile().healthKitEnabled
         keychain.setToken(token)

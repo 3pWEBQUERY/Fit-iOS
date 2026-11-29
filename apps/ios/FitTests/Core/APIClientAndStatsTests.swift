@@ -37,6 +37,69 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "Fit/1.0 (iOS)")
     }
 
+    private let accountJSON = """
+    {"token":"neu","privacyVersion":"2026-11-29","profile":{"id":"11111111-1111-4111-8111-111111111111",
+    "displayName":null,"appleLinked":false,"blocked":false,"email":"lena@example.ch","hasPassword":true}}
+    """
+
+    func testRegisterAndLoginSendCredentialsWithoutToken() async throws {
+        let transport = StubTransport()
+        transport.enqueue(status: 201, json: accountJSON)
+        transport.enqueue(json: accountJSON)
+        let client = makeClient(transport, token: nil)
+
+        let registered = try await client.register(email: "lena@example.ch", password: "ein-gutes-passwort")
+        XCTAssertEqual(registered.token, "neu")
+        XCTAssertEqual(registered.profile.email, "lena@example.ch")
+        XCTAssertEqual(registered.profile.hasPassword, true)
+        let loggedIn = try await client.login(email: "lena@example.ch", password: "ein-gutes-passwort")
+        XCTAssertEqual(loggedIn.token, "neu")
+
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/v1/auth/register", "/api/v1/auth/login"])
+        for request in transport.requests {
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            let body = try XCTUnwrap(request.httpBody)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
+            XCTAssertEqual(json, ["email": "lena@example.ch", "password": "ein-gutes-passwort"])
+        }
+    }
+
+    func testPasswordResetFlowAndErrors() async throws {
+        let transport = StubTransport()
+        transport.enqueue(json: #"{"sent":true}"#)
+        transport.enqueue(json: accountJSON)
+        transport.enqueue(status: 503, json: #"{"error":{"code":"mail_unavailable","message":"Nicht verfügbar."}}"#)
+        let client = makeClient(transport, token: nil)
+
+        try await client.requestPasswordReset(email: "lena@example.ch")
+        let session = try await client.resetPassword(email: "lena@example.ch", code: "123456", password: "neues-passwort")
+        XCTAssertEqual(session.token, "neu")
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/api/v1/auth/password/forgot", "/api/v1/auth/password/reset"])
+        let body = try XCTUnwrap(transport.requests[1].httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: String])
+        XCTAssertEqual(json["code"], "123456")
+
+        do {
+            try await client.requestPasswordReset(email: "lena@example.ch")
+            XCTFail("503 muss als Fehler ankommen")
+        } catch let error as APIError {
+            XCTAssertEqual(error.code, "mail_unavailable")
+        }
+    }
+
+    func testAppleSignInWithoutAccountSendsNoTokenAndDecodesCreated() async throws {
+        let transport = StubTransport()
+        transport.enqueue(status: 201, json: """
+        {"status":"created","token":"apple-token","profile":{"id":"11111111-1111-4111-8111-111111111111","appleLinked":true}}
+        """)
+        let response = try await makeClient(transport, token: nil).signInWithApple(identityToken: "jwt", nonce: "nonce")
+        XCTAssertEqual(response.status, .created)
+        XCTAssertEqual(response.token, "apple-token")
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(request.url?.path, "/api/v1/auth/apple")
+    }
+
     func testAuthorizedRequestsSendBearerToken() async throws {
         let transport = StubTransport()
         transport.enqueue(json: #"{"cursor":"42","hasMore":false,"serverTime":"2026-11-29T10:00:00.000Z","changes":{"profile":null,"foods":[],"recipes":[],"recipeIngredients":[],"foodEntries":[],"waterEntries":[],"weightEntries":[],"workouts":[],"workoutExercises":[],"exerciseSets":[],"exercises":[],"guides":[]}}"#)

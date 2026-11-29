@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import Observation
 
@@ -156,10 +155,9 @@ final class ProfileViewModel {
 
     /// Neue Nonce für eine Anmeldung; an Apple geht ihr SHA-256.
     func prepareNonce() -> String {
-        let bytes = (0..<32).map { _ in UInt8.random(in: UInt8.min...UInt8.max) }
-        currentNonce = bytes.map { String(format: "%02x", $0) }.joined()
-        let digest = SHA256.hash(data: Data(currentNonce.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        let nonce = AppleSignInNonce()
+        currentNonce = nonce.raw
+        return nonce.hashed
     }
 
     func signInFailed() {
@@ -207,7 +205,7 @@ final class ProfileViewModel {
                 accountMessage = "Dein Konto ist jetzt mit deiner Apple-ID gesichert."
                 return
             }
-            await environment.sync.adoptRestoredAccount(token: token, profile: response.profile)
+            await environment.sync.adoptAccount(token: token, profile: response.profile)
             isLoaded = false
             load(from: environment.store.profile())
             accountMessage = "Dein gesichertes Konto wurde wiederhergestellt."

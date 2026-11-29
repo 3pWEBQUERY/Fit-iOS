@@ -39,6 +39,9 @@ struct ProfileDTO: Codable, Equatable, Sendable {
     var consentVersion: String?
     var onboardingCompletedAt: Date?
     var blocked: Bool?
+    /// Nur lesend vom Server: Anmeldung mit E-Mail und Passwort.
+    var email: String? = nil
+    var hasPassword: Bool? = nil
 }
 
 struct FoodDTO: Codable, Equatable, Sendable {

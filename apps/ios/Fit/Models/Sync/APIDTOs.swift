@@ -19,6 +19,8 @@ struct AppleSignInResponse: Decodable, Sendable {
         case linked
         /// In ein bereits gesichertes Konto gewechselt; `token` ist neu.
         case restored
+        /// Neues Konto mit dieser Apple-ID angelegt (Anmeldung ohne Konto).
+        case created
     }
 
     let status: Status

@@ -18,6 +18,7 @@ extension ProfileRecord {
         isRegistered = true
         displayName = dto.displayName
         appleLinked = dto.appleLinked ?? appleLinked
+        email = dto.email
         birthYear = dto.birthYear
         sex = dto.sex
         heightCm = dto.heightCm

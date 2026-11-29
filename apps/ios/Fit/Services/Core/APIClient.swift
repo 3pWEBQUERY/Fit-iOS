@@ -141,6 +141,64 @@ final class APIClient: @unchecked Sendable {
         try await send("GET", "api/v1/me")
     }
 
+    // MARK: - Konto mit E-Mail und Passwort
+
+    private struct Credentials: Encodable {
+        let email: String
+        let password: String
+    }
+
+    /// Neues Konto mit E-Mail und Passwort (ohne bestehendes Konto).
+    func register(email: String, password: String) async throws -> DeviceRegistration {
+        try await send(
+            "POST", "api/v1/auth/register",
+            body: Credentials(email: email, password: password), authorized: false
+        )
+    }
+
+    /// Hängt E-Mail und Passwort an das angemeldete (anonyme) Konto.
+    func addCredentials(email: String, password: String) async throws -> MeResponse {
+        try await send("POST", "api/v1/auth/register", body: Credentials(email: email, password: password))
+    }
+
+    func login(email: String, password: String) async throws -> DeviceRegistration {
+        try await send(
+            "POST", "api/v1/auth/login",
+            body: Credentials(email: email, password: password), authorized: false
+        )
+    }
+
+    /// Fordert einen Code zum Zurücksetzen des Passworts an.
+    func requestPasswordReset(email: String) async throws {
+        struct Body: Encodable { let email: String }
+        try await sendRaw("POST", "api/v1/auth/password/forgot", body: Body(email: email), authorized: false)
+    }
+
+    /// Setzt das Passwort mit dem Code aus der E-Mail und meldet das Gerät an.
+    func resetPassword(email: String, code: String, password: String) async throws -> DeviceRegistration {
+        struct Body: Encodable {
+            let email: String
+            let code: String
+            let password: String
+        }
+        return try await send(
+            "POST", "api/v1/auth/password/reset",
+            body: Body(email: email, code: code, password: password), authorized: false
+        )
+    }
+
+    /// «Mit Apple anmelden» ohne bestehendes Konto: meldet an oder legt ein Konto an.
+    func signInWithApple(identityToken: String, nonce: String?) async throws -> AppleSignInResponse {
+        struct Body: Encodable {
+            let identityToken: String
+            let nonce: String?
+        }
+        return try await send(
+            "POST", "api/v1/auth/apple",
+            body: Body(identityToken: identityToken, nonce: nonce), authorized: false
+        )
+    }
+
     func signInWithApple(identityToken: String, nonce: String?, mode: AppleSignInMode) async throws -> AppleSignInResponse {
         struct Body: Encodable {
             let identityToken: String
