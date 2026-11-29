@@ -152,6 +152,22 @@ final class LocalStore: SyncLocalStore {
         return created
     }
 
+    // MARK: - Lebensmittelsuche auf dem Gerät
+
+    /// Lokale Treffer für die Suche (Name oder Marke enthält den Begriff).
+    func searchFoods(_ term: String, limit: Int = 25) -> [FoodRecord] {
+        let descriptor = FetchDescriptor<FoodRecord>(
+            predicate: #Predicate { $0.name.localizedStandardContains(term) || ($0.brand ?? "").localizedStandardContains(term) },
+            sortBy: [SortDescriptor(\.name)]
+        )
+        return Array(((try? context.fetch(descriptor)) ?? []).prefix(limit))
+    }
+
+    func food(barcode: String) -> FoodRecord? {
+        let descriptor = FetchDescriptor<FoodRecord>(predicate: #Predicate { $0.barcode == barcode })
+        return (try? context.fetch(descriptor))?.first
+    }
+
     // MARK: - Löschen mit abhängigen Zeilen
 
     func deleteWorkout(_ workout: WorkoutRecord) {
@@ -186,7 +202,7 @@ final class LocalStore: SyncLocalStore {
     func enqueueEverything() {
         let current = profile()
         markChanged(.profile, id: current.id)
-        for item in (try? context.fetch(FetchDescriptor<FoodRecord>(predicate: #Predicate { $0.owned }))) ?? [] {
+        for item in (try? context.fetch(FetchDescriptor<FoodRecord>(predicate: FoodRecord.ownedOnly))) ?? [] {
             markChanged(.food, id: item.id)
         }
         for item in (try? context.fetch(FetchDescriptor<RecipeRecord>())) ?? [] { markChanged(.recipe, id: item.id) }

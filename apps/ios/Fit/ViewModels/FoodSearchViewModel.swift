@@ -81,11 +81,7 @@ final class FoodSearchViewModel {
     }
 
     private func localMatches(_ term: String) -> [FoodDTO] {
-        let descriptor = FetchDescriptor<FoodRecord>(
-            predicate: #Predicate { $0.name.localizedStandardContains(term) || ($0.brand ?? "").localizedStandardContains(term) },
-            sortBy: [SortDescriptor(\.name)]
-        )
-        return ((try? environment.store.context.fetch(descriptor)) ?? []).prefix(25).map(\.dto)
+        environment.store.searchFoods(term).map(\.dto)
     }
 
     // MARK: - Open Food Facts (nur auf ausdrücklichen Wunsch)
@@ -140,8 +136,7 @@ final class FoodSearchViewModel {
         defer { isResolvingBarcode = false }
 
         // Lokal bekannt (auch offline nutzbar)?
-        let descriptor = FetchDescriptor<FoodRecord>(predicate: #Predicate { $0.barcode == barcode })
-        if let local = (try? environment.store.context.fetch(descriptor))?.first {
+        if let local = environment.store.food(barcode: barcode) {
             return .found(local.id)
         }
         do {

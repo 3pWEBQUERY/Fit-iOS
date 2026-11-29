@@ -54,12 +54,9 @@ private struct FoodSearchContent: View {
     let onPick: ((FoodRecord) -> Void)?
     @Binding var path: [FoodRoute]
 
-    @Query(
-        filter: #Predicate<FoodRecord> { $0.lastUsedAt != nil },
-        sort: \FoodRecord.lastUsedAt,
-        order: .reverse
-    ) private var recentFoods: [FoodRecord]
-    @Query(filter: #Predicate<FoodRecord> { $0.owned }, sort: \FoodRecord.name) private var ownFoods: [FoodRecord]
+    @Query(filter: FoodRecord.recentlyUsed, sort: \FoodRecord.lastUsedAt, order: .reverse)
+    private var recentFoods: [FoodRecord]
+    @Query(filter: FoodRecord.ownedOnly, sort: \FoodRecord.name) private var ownFoods: [FoodRecord]
     @Query(sort: \RecipeRecord.name) private var recipes: [RecipeRecord]
 
     @State private var mode: Mode = .foods

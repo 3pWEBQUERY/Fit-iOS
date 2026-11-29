@@ -394,6 +394,12 @@ final class SyncStateRecord {
     }
 }
 
+extension FoodRecord {
+    /// Abfragen der Lebensmittelsuche («Zuletzt verwendet», «Eigene Lebensmittel»).
+    static let recentlyUsed = #Predicate<FoodRecord> { $0.lastUsedAt != nil }
+    static let ownedOnly = #Predicate<FoodRecord> { $0.owned }
+}
+
 extension PersistentModel {
     /// `true`, sobald die Zeile gelöscht wurde. Ansichten, die eine Zeile über
     /// eine Navigation hinweg halten, prüfen das, bevor sie Felder lesen.

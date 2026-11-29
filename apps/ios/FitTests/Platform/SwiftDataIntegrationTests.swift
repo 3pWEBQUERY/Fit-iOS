@@ -1,0 +1,267 @@
+#if canImport(Fit)
+import SwiftData
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Fit
+
+/// Prüft die Plattformschicht gegen echtes SwiftData (nur unter Xcode): alle
+/// Abfragen der Ansichten, die Outbox und den Abgleich über `LocalStore`.
+@MainActor
+final class SwiftDataIntegrationTests: XCTestCase {
+    private var container: ModelContainer!
+    private var environment: AppEnvironment!
+    private var store: LocalStore { environment.store }
+
+    override func setUp() async throws {
+        container = try FitSchema.makeContainer(inMemory: true)
+        // Kein Server: Anfragen scheitern, die App arbeitet mit lokalen Daten.
+        let config = AppConfig(
+            apiBaseURL: URL(string: "https://127.0.0.1:9")!,
+            appName: "Fit", version: "1.0", contactEmail: "", privacyVersion: "2026-11-29"
+        )
+        environment = AppEnvironment(container: container, config: config)
+    }
+
+    override func tearDown() async throws {
+        environment = nil
+        container = nil
+    }
+
+    // MARK: - Hilfen
+
+    @discardableResult
+    private func insertFood(
+        _ name: String, brand: String? = nil, source: FoodSource = .admin, owned: Bool = false,
+        barcode: String? = nil, lastUsedAt: Date? = nil
+    ) -> FoodRecord {
+        let food = FoodRecord(id: UUID(), name: name, sourceRaw: source.rawValue, owned: owned)
+        food.brand = brand
+        food.barcode = barcode
+        food.kcal = 52
+        food.proteinG = 0.3
+        food.carbsG = 14
+        food.fatG = 0.2
+        food.lastUsedAt = lastUsedAt
+        store.context.insert(food)
+        return food
+    }
+
+    private func completeOnboarding() {
+        let profile = store.profile()
+        profile.onboardingCompletedAt = Date()
+        profile.calorieGoalKcal = 2000
+        profile.waterGoalMl = 2000
+        profile.sex = .female
+        store.save()
+    }
+
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() > deadline { return XCTFail("Bedingung nach \(timeout) s nicht erfüllt") }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// Zeigt eine Ansicht im Fenster des Test-Hosts und lässt SwiftUI arbeiten.
+    private func render(_ view: some View, for duration: Duration = .milliseconds(700)) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let host = UIHostingController(
+            rootView: view.environment(environment).modelContainer(container)
+        )
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        try await Task.sleep(for: duration)
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    // MARK: - Lebensmittelsuche
+
+    func testQueriesOfTheFoodSearchSheet() throws {
+        insertFood("Apfel", lastUsedAt: Date())
+        insertFood("Birne", brand: "Migros")
+        insertFood("Eigenes Müesli", source: .custom, owned: true, lastUsedAt: Date().addingTimeInterval(-60))
+        store.save()
+
+        let recent = try store.context.fetch(
+            FetchDescriptor<FoodRecord>(
+                predicate: FoodRecord.recentlyUsed,
+                sortBy: [SortDescriptor(\FoodRecord.lastUsedAt, order: .reverse)]
+            )
+        )
+        XCTAssertEqual(recent.map(\.name), ["Apfel", "Eigenes Müesli"])
+
+        let own = try store.context.fetch(
+            FetchDescriptor<FoodRecord>(predicate: FoodRecord.ownedOnly, sortBy: [SortDescriptor(\FoodRecord.name)])
+        )
+        XCTAssertEqual(own.map(\.name), ["Eigenes Müesli"])
+    }
+
+    func testLocalSearchMatchesNameAndBrand() {
+        insertFood("Apfel")
+        insertFood("Birne", brand: "Migros")
+        insertFood("Apfelsaft", brand: nil, barcode: "7610200337450")
+        store.save()
+
+        XCTAssertEqual(store.searchFoods("apf").map(\.name), ["Apfel", "Apfelsaft"])
+        XCTAssertEqual(store.searchFoods("migros").map(\.name), ["Birne"])
+        XCTAssertEqual(store.searchFoods("xyz").count, 0)
+        XCTAssertEqual(store.food(barcode: "7610200337450")?.name, "Apfelsaft")
+        XCTAssertNil(store.food(barcode: "0000000000000"))
+    }
+
+    func testLiveSearchFallsBackToLocalFoodsWithoutServer() async throws {
+        insertFood("Apfel")
+        insertFood("Birne", brand: "Migros")
+        store.save()
+
+        let model = FoodSearchViewModel(environment: environment)
+        model.query = "apf"
+        XCTAssertTrue(model.isSearching)
+        try await waitUntil { !model.isSearching }
+        XCTAssertEqual(model.results.map(\.name), ["Apfel"])
+        XCTAssertTrue(model.isOfflineResult)
+
+        model.query = "a"
+        XCTAssertFalse(model.isSearching)
+        XCTAssertTrue(model.results.isEmpty)
+
+        model.query = "migros"
+        try await waitUntil { !model.isSearching }
+        XCTAssertEqual(model.results.map(\.name), ["Birne"])
+    }
+
+    func testAdoptingASearchResultAndLoggingIt() throws {
+        completeOnboarding()
+        let dto = insertFood("Apfel").dto
+        let model = FoodSearchViewModel(environment: environment)
+        let food = model.adopt(dto)
+
+        let editor = EntryEditorViewModel(source: .food(food), meal: .lunch, day: Day.today())
+        editor.gramsText = "150"
+        XCTAssertTrue(editor.save(environment: environment))
+
+        let value = Day.today().value
+        let entries = try store.context.fetch(
+            FetchDescriptor<FoodEntryRecord>(predicate: #Predicate { $0.day == value })
+        )
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries.first?.totals.kcal ?? 0, 78, accuracy: 0.01)
+        XCTAssertTrue(try store.hasPendingOperation(entity: .foodEntry, id: XCTUnwrap(entries.first?.id)))
+    }
+
+    // MARK: - Ansichten rendern (führt ihre @Query-Abfragen wirklich aus)
+
+    func testFoodSearchSheetRenders() async throws {
+        completeOnboarding()
+        insertFood("Apfel", lastUsedAt: Date())
+        insertFood("Eigenes Müesli", source: .custom, owned: true)
+        store.context.insert(RecipeRecord(name: "Birchermüesli", servings: 2))
+        store.save()
+        try await render(FoodSearchView(meal: .lunch, day: Day.today()))
+    }
+
+    func testMainScreensRender() async throws {
+        completeOnboarding()
+        let food = insertFood("Apfel", lastUsedAt: Date())
+        let entry = FoodEntryRecord(
+            day: Day.today(), meal: .breakfast, foodName: food.name, grams: 100,
+            totals: NutrientTotals(kcal: 52, proteinG: 0.3, carbsG: 14, fatG: 0.2)
+        )
+        entry.foodID = food.id
+        store.context.insert(entry)
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 250))
+        store.context.insert(WeightEntryRecord(day: Day.today(), weightKg: 72.5))
+        let workout = WorkoutRecord(name: "Ganzkörper", day: Day.today(), startedAt: Date())
+        store.context.insert(workout)
+        let exercise = WorkoutExerciseRecord(workoutID: workout.id, exerciseID: nil, exerciseName: "Kniebeuge", position: 0)
+        store.context.insert(exercise)
+        store.context.insert(
+            ExerciseSetRecord(workoutExerciseID: exercise.id, workoutID: workout.id, position: 0, reps: 8, weightKg: 41.25)
+        )
+        store.save()
+
+        try await render(TodayView())
+        try await render(FoodDiaryView())
+        try await render(TrainingView())
+        try await render(ProgressScreen())
+        try await render(ProfileView())
+    }
+
+    // MARK: - Outbox und Abgleich über LocalStore
+
+    func testOutboxAndSyncRoundTrip() async throws {
+        completeOnboarding()
+        let food = insertFood("Eigenes Müesli", source: .custom, owned: true)
+        store.markChanged(.food, id: food.id)
+        let water = WaterEntryRecord(day: Day.today(), amountMl: 250)
+        store.context.insert(water)
+        store.markChanged(.waterEntry, id: water.id)
+        let removed = UUID()
+        store.markDeleted(.weightEntry, id: removed)
+        store.save()
+
+        XCTAssertEqual(store.pendingCount, 3)
+        XCTAssertTrue(try store.hasPendingOperation(entity: .waterEntry, id: water.id))
+        XCTAssertEqual(try store.pendingOperations(limit: 10).map(\.entity), [.food, .waterEntry, .weightEntry])
+
+        // Der Server liefert beim Pull ein vom Admin geändertes Wasser und ein neues Lebensmittel.
+        let transport = LoopbackTransport()
+        var changes = PullResponse.Changes()
+        var adminFood = food.dto
+        adminFood.id = UUID()
+        adminFood.owned = false
+        adminFood.source = FoodSource.admin.rawValue
+        adminFood.name = "Haferflocken"
+        changes.foods = [adminFood]
+        transport.page = PullResponse(cursor: "42", hasMore: false, changes: changes)
+
+        let engine = SyncEngine(store: store, transport: transport)
+        let report = try await engine.sync()
+
+        XCTAssertEqual(report.pushed, 3)
+        XCTAssertEqual(transport.pushed.count, 3)
+        XCTAssertEqual(store.pendingCount, 0)
+        XCTAssertEqual(try store.loadCursor(), "42")
+        XCTAssertEqual(store.food(id: adminFood.id)?.name, "Haferflocken")
+        XCTAssertEqual(store.searchFoods("hafer").count, 1)
+    }
+
+    func testEnqueueEverythingAndWipe() throws {
+        completeOnboarding()
+        insertFood("Eigenes Müesli", source: .custom, owned: true)
+        insertFood("Apfel")
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 250))
+        store.save()
+
+        store.enqueueEverything()
+        store.save()
+        // Profil, eigenes Lebensmittel und Wasser; das globale Lebensmittel nicht.
+        XCTAssertEqual(store.pendingCount, 3)
+
+        store.wipePersonalData()
+        XCTAssertEqual(store.pendingCount, 0)
+        XCTAssertEqual(try store.context.fetchCount(FetchDescriptor<FoodRecord>()), 0)
+        XCTAssertEqual(try store.context.fetchCount(FetchDescriptor<WaterEntryRecord>()), 0)
+    }
+}
+
+/// Abgleich ohne Netzwerk: nimmt jede Änderung an und liefert eine feste Seite.
+private final class LoopbackTransport: SyncTransport, @unchecked Sendable {
+    var pushed: [PushChange] = []
+    var page = PullResponse(cursor: "1", hasMore: false, changes: PullResponse.Changes())
+
+    func push(_ changes: [PushChange]) async throws -> [PushResult] {
+        pushed += changes
+        return changes.map { PushResult(entity: $0.entity, id: $0.id, status: .applied, code: nil, message: nil) }
+    }
+
+    func pull(cursor: String, limit: Int) async throws -> PullResponse {
+        page
+    }
+}
+#endif
