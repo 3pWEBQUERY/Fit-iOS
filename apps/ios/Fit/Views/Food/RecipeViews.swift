@@ -29,8 +29,21 @@ struct RecipeDetailView: View {
     let onLogged: () -> Void
 
     var body: some View {
+        // Nach dem Löschen im Editor liest die Ansicht nichts mehr aus der Zeile.
+        if recipe.isRemoved {
+            EmptyStateView(
+                systemImage: "trash",
+                title: "Rezept gelöscht",
+                message: "Dieses Rezept gibt es nicht mehr."
+            )
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         let nutrition = RecipeNutrition(recipe: recipe, store: environment.store)
-        List {
+        return List {
             Section {
                 LabeledContent("Portionen", value: Format.grams(recipe.servings))
                 LabeledContent("Gesamtgewicht", value: "\(Format.grams(nutrition.totalGrams)) g")
@@ -91,7 +104,7 @@ struct RecipeEditorView: View {
     init(recipe: RecipeRecord?) {
         _recipe = State(initialValue: recipe)
         _name = State(initialValue: recipe?.name ?? "")
-        _servingsText = State(initialValue: recipe.map { Format.grams($0.servings) } ?? "1")
+        _servingsText = State(initialValue: recipe.map { Format.input($0.servings) } ?? "1")
         _notes = State(initialValue: recipe?.notes ?? "")
     }
 
@@ -143,6 +156,8 @@ struct RecipeEditorView: View {
         .confirmationDialog("Rezept löschen?", isPresented: $showsDeleteConfirmation, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
                 if let recipe {
+                    // Zuerst loslassen, damit der Editor nichts mehr aus der Zeile liest.
+                    self.recipe = nil
                     environment.store.deleteRecipe(recipe)
                     environment.sync.localDataChanged()
                 }
@@ -226,7 +241,7 @@ private struct IngredientRow: View {
 
     init(ingredient: RecipeIngredientRecord) {
         self.ingredient = ingredient
-        _gramsText = State(initialValue: Format.grams(ingredient.grams))
+        _gramsText = State(initialValue: Format.input(ingredient.grams))
     }
 
     var body: some View {

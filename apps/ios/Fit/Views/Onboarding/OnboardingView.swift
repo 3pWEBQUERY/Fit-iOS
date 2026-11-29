@@ -99,16 +99,22 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             header("Über dich", "Damit lässt sich dein Energiebedarf schätzen.")
             VStack(spacing: 0) {
-                Picker("Geburtsjahr", selection: $model.birthYear) {
-                    ForEach(Array(model.birthYearRange).reversed(), id: \.self) { year in
-                        Text(String(year)).tag(year)
+                LabeledContent("Geburtsjahr") {
+                    Picker("Geburtsjahr", selection: $model.birthYear) {
+                        ForEach(Array(model.birthYearRange).reversed(), id: \.self) { year in
+                            Text(String(year)).tag(year)
+                        }
                     }
+                    .labelsHidden()
                 }
                 Divider()
-                Picker("Geschlecht", selection: $model.sex) {
-                    ForEach(Sex.allCases) { sex in
-                        Text(sex.title).tag(sex)
+                LabeledContent("Geschlecht") {
+                    Picker("Geschlecht", selection: $model.sex) {
+                        ForEach(Sex.allCases) { sex in
+                            Text(sex.title).tag(sex)
+                        }
                     }
+                    .labelsHidden()
                 }
                 Divider().padding(.bottom, 8)
                 NumberField(title: "Grösse", text: $model.heightText, unit: "cm")

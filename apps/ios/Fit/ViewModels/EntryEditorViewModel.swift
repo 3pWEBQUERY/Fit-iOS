@@ -53,14 +53,24 @@ final class EntryEditorViewModel {
     var removeExistingPhoto = false
     private(set) var errorMessage: String?
 
+    /// Name und Marke als Kopie, damit die Ansicht nach dem Löschen nichts
+    /// mehr aus der entfernten Zeile liest.
+    let title: String
+    let brand: String?
+
     private let source: EntrySource?
     private let existing: FoodEntryRecord?
+    private var isDeleted = false
+    /// Der bearbeitete Eintrag, solange er nicht gelöscht wurde.
+    private var entry: FoodEntryRecord? { isDeleted ? nil : existing }
 
     /// Neuer Eintrag.
     init(source: EntrySource, meal: MealType, day: Day) {
         self.source = source
         self.existing = nil
-        self.gramsText = Format.grams(source.defaultGrams)
+        self.gramsText = Format.input(source.defaultGrams)
+        self.title = source.name
+        self.brand = source.brand
         self.meal = meal
         self.day = day
         self.note = ""
@@ -70,20 +80,20 @@ final class EntryEditorViewModel {
     init(entry: FoodEntryRecord) {
         self.source = nil
         self.existing = entry
-        self.gramsText = Format.grams(entry.grams)
+        self.gramsText = Format.input(entry.grams)
+        self.title = entry.foodName
+        self.brand = entry.brand
         self.meal = entry.meal
         self.day = Day(entry.day) ?? Day.today()
         self.note = entry.note ?? ""
     }
 
     var isEditing: Bool { existing != nil }
-    var title: String { existing?.foodName ?? source?.name ?? "" }
-    var brand: String? { existing?.brand ?? source?.brand }
     var grams: Double? { Format.parseNumber(gramsText).flatMap { $0 > 0 && $0 <= 100_000 ? $0 : nil } }
     var showsOFFAttribution: Bool { source?.isFromOpenFoodFacts ?? false }
 
-    var existingImageID: UUID? { removeExistingPhoto ? nil : existing?.imageID }
-    var existingPendingFile: String? { removeExistingPhoto ? nil : existing?.pendingImageFile }
+    var existingImageID: UUID? { removeExistingPhoto ? nil : entry?.imageID }
+    var existingPendingFile: String? { removeExistingPhoto ? nil : entry?.pendingImageFile }
 
     /// Nährwerte für die aktuell eingegebene Menge.
     var preview: NutrientTotals? {
@@ -91,14 +101,15 @@ final class EntryEditorViewModel {
         if let source {
             return try? NutritionCalculator.totals(per100g: source.per100g, grams: grams)
         }
-        if let existing {
-            return try? NutritionCalculator.scale(existing.totals, from: existing.grams, to: grams)
+        if let entry {
+            return try? NutritionCalculator.scale(entry.totals, from: entry.grams, to: grams)
         }
         return nil
     }
 
     /// Speichert den Eintrag. Liefert `false` bei ungültiger Eingabe.
     func save(environment: AppEnvironment) -> Bool {
+        guard !isDeleted else { return false }
         guard let grams, let totals = preview else {
             errorMessage = "Bitte gib eine Menge zwischen 1 und 100 000 Gramm ein."
             return false
@@ -154,9 +165,10 @@ final class EntryEditorViewModel {
     }
 
     func delete(environment: AppEnvironment) {
-        guard let existing else { return }
+        guard let existing, !isDeleted else { return }
         if let file = existing.pendingImageFile { environment.images.removePending(named: file) }
         environment.store.markDeleted(.foodEntry, id: existing.id)
+        isDeleted = true
         environment.store.context.delete(existing)
         environment.sync.localDataChanged()
     }

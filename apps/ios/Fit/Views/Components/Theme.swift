@@ -44,10 +44,15 @@ enum Format {
         value.formatted(.number.precision(.fractionLength(0)))
     }
 
-    /// Ohne Tausendertrennzeichen: Der Wert füllt auch Eingabefelder vor und
-    /// muss sich mit `parseNumber` wieder lesen lassen.
     static func grams(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+    }
+
+    /// Zahl zum Vorbelegen eines Eingabefelds: ohne Tausendertrennzeichen und
+    /// mit bis zu zwei Nachkommastellen, damit `parseNumber` denselben Wert
+    /// wieder liest (z. B. 41,25 kg).
+    static func input(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
     }
 
     static func grams(_ value: Double?) -> String {

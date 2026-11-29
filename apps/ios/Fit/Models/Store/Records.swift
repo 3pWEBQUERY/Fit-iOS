@@ -394,6 +394,12 @@ final class SyncStateRecord {
     }
 }
 
+extension PersistentModel {
+    /// `true`, sobald die Zeile gelöscht wurde. Ansichten, die eine Zeile über
+    /// eine Navigation hinweg halten, prüfen das, bevor sie Felder lesen.
+    var isRemoved: Bool { isDeleted || modelContext == nil }
+}
+
 enum FitSchema {
     static let models: [any PersistentModel.Type] = [
         ProfileRecord.self, FoodRecord.self, RecipeRecord.self, RecipeIngredientRecord.self,
