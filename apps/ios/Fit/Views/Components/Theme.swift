@@ -71,6 +71,18 @@ enum Format {
         day.date().formatted(style)
     }
 
+    static func hours(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    static func count(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0)))
+    }
+
+    static func percent(_ fraction: Double) -> String {
+        "\(Int((fraction * 100).rounded())) %"
+    }
+
     /// Liest eine Zahl aus einer Texteingabe (Komma oder Punkt).
     static func parseNumber(_ text: String) -> Double? {
         let cleaned = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")

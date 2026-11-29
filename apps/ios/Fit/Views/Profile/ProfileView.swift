@@ -141,7 +141,7 @@ struct ProfileView: View {
             } header: {
                 Text("Apple Health")
             } footer: {
-                Text("Liest Schritte, Aktivkalorien und Gewicht und schreibt dein erfasstes Gewicht. Die gelesenen Health-Daten bleiben auf diesem Gerät und werden nicht an den Server übertragen. Den Zugriff verwaltest du in der Health-App.")
+                Text("Liest Schritte, Aktivkalorien, Schlaf und Gewicht und schreibt dein erfasstes Gewicht. Die gelesenen Health-Daten bleiben auf diesem Gerät und werden nicht an den Server übertragen. Den Zugriff verwaltest du in der Health-App.")
             }
         }
     }

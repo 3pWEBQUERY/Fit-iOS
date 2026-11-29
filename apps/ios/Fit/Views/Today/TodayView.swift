@@ -20,6 +20,8 @@ private struct TodayContent: View {
     @Environment(AppEnvironment.self) private var environment
     @Query private var entries: [FoodEntryRecord]
     @Query private var water: [WaterEntryRecord]
+    @Query private var workouts: [WorkoutRecord]
+    @Query private var sets: [ExerciseSetRecord]
     @Query private var profiles: [ProfileRecord]
     @State private var model = TodayViewModel()
     @State private var showsProfile = false
@@ -31,6 +33,24 @@ private struct TodayContent: View {
         let value = day.value
         _entries = Query(filter: #Predicate<FoodEntryRecord> { $0.day == value })
         _water = Query(filter: #Predicate<WaterEntryRecord> { $0.day == value }, sort: \WaterEntryRecord.loggedAt)
+        _workouts = Query(filter: #Predicate<WorkoutRecord> { $0.day == value })
+    }
+
+    /// Kennzahlen der Tagesgrafik. Werte aus Apple Health nur, wenn es verbunden ist.
+    private func metrics(for summary: DaySummary) -> [DailyMetric] {
+        let health = profile?.healthKitEnabled == true ? environment.health.today : nil
+        let workoutIDs = Set(workouts.map(\.id))
+        let todaysSets = sets.filter { workoutIDs.contains($0.workoutID) }
+        return DailyMetrics.make(
+            summary: summary,
+            proteinGoalG: profile?.proteinGoalG,
+            steps: health?.steps,
+            activeEnergyKcal: health?.activeEnergyKcal,
+            sleepHours: health?.sleepHours,
+            completedSets: todaysSets.filter(\.completed).count,
+            plannedSets: todaysSets.count,
+            finishedWorkouts: workouts.filter(\.isFinished).count
+        )
     }
 
     private var profile: ProfileRecord? { profiles.first }
@@ -49,6 +69,7 @@ private struct TodayContent: View {
         ScrollView {
             VStack(spacing: 16) {
                 SyncStatusBanner()
+                DailyFlowerCard(metrics: metrics(for: summary))
                 CalorieCard(summary: summary, health: profile?.healthKitEnabled == true ? environment.health.today : nil)
                 MacroCard(summary: summary, profile: profile)
                 WaterCard(

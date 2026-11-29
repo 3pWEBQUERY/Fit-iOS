@@ -345,7 +345,7 @@ final class SwiftDataIntegrationTests: XCTestCase {
         )
         store.save()
 
-        try await render(TodayView())
+        try await render(TodayView(), for: .milliseconds(1200), snapshot: "heute")
         try await render(FoodDiaryView())
         try await render(TrainingView())
         try await render(ProgressScreen())

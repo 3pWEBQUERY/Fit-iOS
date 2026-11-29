@@ -12,6 +12,8 @@ final class HealthKitService {
         var steps: Int?
         var activeEnergyKcal: Int?
         var latestWeightKg: Double?
+        /// Schlaf der letzten Nacht in Stunden.
+        var sleepHours: Double?
     }
 
     private(set) var today = Snapshot()
@@ -30,6 +32,7 @@ final class HealthKitService {
             HKQuantityType(.stepCount),
             HKQuantityType(.activeEnergyBurned),
             HKQuantityType(.bodyMass),
+            HKCategoryType(.sleepAnalysis),
         ]
     }
 
@@ -53,16 +56,49 @@ final class HealthKitService {
     /// Liest die heutigen Werte neu.
     func refresh(now: Date = Date()) async {
         guard let store else { return }
+        // Kommt ein neuer Datentyp dazu (z. B. Schlaf), fragt iOS einmal nach.
+        if (try? await store.statusForAuthorizationRequest(toShare: writeTypes, read: readTypes)) == .shouldRequest {
+            try? await store.requestAuthorization(toShare: writeTypes, read: readTypes)
+            isAuthorizationRequested = true
+        }
         let start = Calendar.current.startOfDay(for: now)
         async let steps = sum(.stepCount, unit: .count(), from: start, to: now, store: store)
         async let energy = sum(.activeEnergyBurned, unit: .kilocalorie(), from: start, to: now, store: store)
         async let weight = latestWeight(store: store)
-        let (stepValue, energyValue, weightValue) = await (steps, energy, weight)
+        async let sleep = sleepHours(endingAt: now, store: store)
+        let (stepValue, energyValue, weightValue, sleepValue) = await (steps, energy, weight, sleep)
         today = Snapshot(
             steps: stepValue.map { Int($0.rounded()) },
             activeEnergyKcal: energyValue.map { Int($0.rounded()) },
-            latestWeightKg: weightValue
+            latestWeightKg: weightValue,
+            sleepHours: sleepValue
         )
+    }
+
+    /// Schlaf der letzten Nacht: Schlafphasen seit gestern 18 Uhr. `nil`, wenn
+    /// keine Daten vorliegen oder der Zugriff nicht erlaubt ist.
+    private func sleepHours(endingAt now: Date, store: HKHealthStore) async -> Double? {
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: now)
+        guard let start = calendar.date(byAdding: .hour, value: -6, to: startOfToday) else { return nil }
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now, options: [])
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        return await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKCategoryType(.sleepAnalysis),
+                predicate: predicate,
+                limit: HKObjectQueryNoLimit,
+                sortDescriptors: nil
+            ) { _, samples, _ in
+                let intervals = (samples ?? [])
+                    .compactMap { $0 as? HKCategorySample }
+                    .filter { asleep.contains($0.value) }
+                    .map { (start: max($0.startDate, start), end: min($0.endDate, now)) }
+                let hours = SleepCalculator.asleepHours(intervals: intervals)
+                continuation.resume(returning: hours > 0 ? hours : nil)
+            }
+            store.execute(query)
+        }
     }
 
     private func sum(
