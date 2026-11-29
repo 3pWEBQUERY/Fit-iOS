@@ -11,7 +11,7 @@ for (const file of [".env.local", ".env"]) {
 async function main() {
   const { db, disconnectDb } = await import("../src/lib/db");
   const { env, isStorageConfigured } = await import("../src/lib/env");
-  const { hashPassword } = await import("../src/lib/auth/password");
+  const { syncBootstrapAdmin } = await import("../src/lib/auth/bootstrap-admin");
   const { importLibraryIfEmpty } = await import("../src/lib/content/library");
   const { configureBucketCors } = await import("../src/lib/storage");
   const { cleanupOrphanMedia } = await import("../src/lib/media");
@@ -21,23 +21,18 @@ async function main() {
   try {
     const config = env();
 
-    // 1. Erster Admin aus ADMIN_EMAIL und ADMIN_PASSWORD.
-    const adminCount = await db.adminUser.count();
-    if (adminCount === 0) {
-      if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
-        await db.adminUser.create({
-          data: {
-            email: config.ADMIN_EMAIL.toLowerCase(),
-            name: "Administrator",
-            passwordHash: await hashPassword(config.ADMIN_PASSWORD),
-          },
-        });
-        console.log(`Pre-Deploy: erster Admin ${config.ADMIN_EMAIL} angelegt.`);
-      } else {
-        console.warn(
-          "Pre-Deploy: Kein Admin vorhanden und ADMIN_EMAIL/ADMIN_PASSWORD nicht gesetzt.",
-        );
-      }
+    // 1. Admin-Konto aus ADMIN_EMAIL und ADMIN_PASSWORD anlegen oder, wenn
+    //    die Variable geändert wurde, das Passwort übernehmen.
+    const adminResult = await syncBootstrapAdmin(db, {
+      email: config.ADMIN_EMAIL,
+      password: config.ADMIN_PASSWORD,
+    });
+    if (adminResult === "created") {
+      console.log(`Pre-Deploy: Admin ${config.ADMIN_EMAIL} angelegt.`);
+    } else if (adminResult === "password_reset") {
+      console.log(`Pre-Deploy: Passwort von ${config.ADMIN_EMAIL} aus ADMIN_PASSWORD übernommen.`);
+    } else if (adminResult === "skipped" && (await db.adminUser.count()) === 0) {
+      console.warn("Pre-Deploy: Kein Admin vorhanden und ADMIN_EMAIL/ADMIN_PASSWORD nicht gesetzt.");
     }
 
     // 2. Übungsbibliothek und Guides, falls noch leer.

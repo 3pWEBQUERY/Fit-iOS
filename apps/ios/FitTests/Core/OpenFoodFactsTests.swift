@@ -92,9 +92,44 @@ final class OpenFoodFactsTests: XCTestCase {
         XCTAssertEqual(products.count, 4)
         let first = try XCTUnwrap(products.first)
         XCTAssertEqual(first.barcode, "7612100803042")
-        XCTAssertEqual(first.brand, "ovomaltine")
+        // Der Suchindex liefert Marken als Schlagwort; daraus wird ein lesbarer Name.
+        XCTAssertEqual(first.brand, "Ovomaltine")
         XCTAssertEqual(first.per100g.kcal, 514)
         XCTAssertTrue(products.allSatisfy { !$0.name.isEmpty })
+    }
+
+    func testSearchIndexWithoutNutrientsAndWithBrandTags() throws {
+        // Aufzeichnung vom 29.11.2026: keine `nutriments`, Marke «xx:k-classic».
+        let products = try OpenFoodFactsDecoder.decodeSearch(try Fixtures.data("off-search-k-classic"))
+        XCTAssertEqual(products.map(\.barcode), ["4063367013751", "4337185143670", "4337185502033", "7613269686040"])
+        XCTAssertEqual(products[0].brand, "K Classic")
+        XCTAssertNil(products[0].per100g.kcal)
+        XCTAssertNil(products[3].brand)
+    }
+
+    func testSearchHitsAreCompletedFromTheProductAPI() async throws {
+        let transport = StubTransport()
+        transport.route("search.openfoodfacts.org", data: try Fixtures.data("off-search-k-classic"))
+        transport.route("/api/v2/product/4063367013751.json", data: try Fixtures.data("off-product-4063367013751"))
+        // Für die übrigen Treffer antwortet die Produkt-API nicht.
+        transport.route("/api/v2/product/", status: 503)
+        let service = OpenFoodFactsService(transport: transport, userAgent: "Fit/1.0 (test)")
+
+        let products = try await service.search("k-classic joghurt")
+
+        // Reihenfolge der Suche bleibt erhalten.
+        XCTAssertEqual(products.map(\.barcode), ["4063367013751", "4337185143670", "4337185502033", "7613269686040"])
+        // Erster Treffer: Marke und Nährwerte aus der Produkt-API.
+        XCTAssertEqual(products[0].brand, "K-Classic")
+        XCTAssertEqual(products[0].per100g.kcal, 64)
+        XCTAssertEqual(products[0].per100g.proteinG, 5.4)
+        // Ohne Antwort der Produkt-API bleibt der Treffer nutzbar.
+        XCTAssertEqual(products[1].brand, "K Classic")
+        XCTAssertNil(products[1].per100g.kcal)
+        // Eine Suchanfrage und je eine Produktabfrage pro Treffer.
+        XCTAssertEqual(transport.requests.filter { $0.url?.host == "search.openfoodfacts.org" }.count, 1)
+        XCTAssertEqual(transport.requests.filter { $0.url?.path.hasPrefix("/api/v2/product/") ?? false }.count, 4)
+        XCTAssertTrue(transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "User-Agent") == "Fit/1.0 (test)" })
     }
 
     func testSnapshotUsesDeterministicIDAndOFFSource() throws {
@@ -125,7 +160,9 @@ final class OpenFoodFactsTests: XCTestCase {
     func testSearchIsLimitedToTenPerMinute() async throws {
         let transport = StubTransport()
         let searchData = try Fixtures.data("off-search-ovomaltine")
-        for _ in 0..<10 { transport.enqueue(data: searchData) }
+        transport.route("search.openfoodfacts.org", data: searchData)
+        transport.route("/api/v2/product/", status: 404)
+        let searches = { transport.requests.filter { $0.url?.host == "search.openfoodfacts.org" } }
         let clock = TestClock()
         let service = OpenFoodFactsService(transport: transport, userAgent: "Fit/1.0 (test)", now: { clock.now })
 
@@ -140,14 +177,15 @@ final class OpenFoodFactsTests: XCTestCase {
             guard case .rateLimited(let retryAfter) = error else { return XCTFail("Falscher Fehler: \(error)") }
             XCTAssertEqual(retryAfter, 50)
         }
-        XCTAssertEqual(transport.requests.count, 10, "Die abgelehnte Suche darf das Netz nicht erreichen")
+        XCTAssertEqual(searches().count, 10, "Die abgelehnte Suche darf das Netz nicht erreichen")
         XCTAssertEqual(transport.requests.first?.url?.host, "search.openfoodfacts.org")
+        // Vier Treffer pro Suche: Die Produktabfragen bleiben unter 100 pro Minute.
+        XCTAssertEqual(transport.requests.count - searches().count, 40)
 
         // Nach Ablauf des Fensters ist wieder eine Suche möglich.
         clock.advance(by: 51)
-        transport.enqueue(data: searchData)
         _ = try await service.search("ovomaltine")
-        XCTAssertEqual(transport.requests.count, 11)
+        XCTAssertEqual(searches().count, 11)
     }
 
     func testShortQueriesAndInvalidBarcodesNeverHitTheNetwork() async throws {

@@ -38,8 +38,17 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
 
     private let lock = NSLock()
     private var stubs: [Stub] = []
+    private var routes: [(fragment: String, stub: Stub)] = []
     private(set) var requests: [URLRequest] = []
     var error: Error?
+
+    /// Feste Antwort für jede Anfrage, deren URL `fragment` enthält. Hat
+    /// Vorrang vor der Warteschlange und wird nicht verbraucht.
+    func route(_ fragment: String, status: Int = 200, data: Data = Data()) {
+        lock.lock()
+        defer { lock.unlock() }
+        routes.append((fragment, Stub(status: status, body: data, headers: [:])))
+    }
 
     func enqueue(status: Int = 200, json: String, headers: [String: String] = [:]) {
         lock.lock()
@@ -57,6 +66,8 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         try lock.withLock {
             requests.append(request)
             if let error { throw error }
+            let url = request.url?.absoluteString ?? ""
+            if let route = routes.first(where: { url.contains($0.fragment) }) { return route.stub }
             guard !stubs.isEmpty else { throw URLError(.badServerResponse) }
             return stubs.removeFirst()
         }

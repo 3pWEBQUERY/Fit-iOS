@@ -217,6 +217,9 @@ model AdminUser {
   email        String    @unique
   name         String
   passwordHash String
+  // Hash des zuletzt übernommenen ADMIN_PASSWORD. Ändert sich die Variable,
+  // setzt der Pre-Deploy-Schritt das Passwort neu (siehe bootstrap-admin.ts).
+  envPasswordHash String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   lastLoginAt  DateTime?

@@ -119,6 +119,17 @@ final class FoodSearchViewModel {
         return record
     }
 
+    /// Wie `adopt`, lädt aber zuerst die Nährwerte nach, falls die Suche sie
+    /// nicht mitgeliefert hat.
+    func adoptWithDetails(_ product: OpenFoodFactsProduct) async -> FoodRecord {
+        var chosen = product
+        if product.per100g.kcal == nil,
+           let complete = try? await environment.openFoodFacts.product(barcode: product.barcode) {
+            chosen = complete
+        }
+        return adopt(chosen)
+    }
+
     /// Übernimmt einen Treffer der eigenen Suche in den lokalen Speicher.
     func adopt(_ food: FoodDTO) -> FoodRecord {
         let record = environment.store.cacheFood(food)

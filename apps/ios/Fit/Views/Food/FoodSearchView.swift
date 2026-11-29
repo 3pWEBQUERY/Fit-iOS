@@ -200,7 +200,7 @@ private struct FoodSearchContent: View {
                 }
                 ForEach(model.offResults) { product in
                     Button {
-                        open(model.adopt(product))
+                        Task { open(await model.adoptWithDetails(product)) }
                     } label: {
                         FoodResultRow(
                             name: product.name,

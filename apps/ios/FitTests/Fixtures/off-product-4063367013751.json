@@ -1,0 +1,29 @@
+{
+ "code": "4063367013751",
+ "product": {
+  "brands": "K-Classic",
+  "code": "4063367013751",
+  "nutriments": {
+   "energy-kcal_100g": 64,
+   "energy-kj_100g": 261.2,
+   "proteins_100g": 5.4,
+   "carbohydrates_100g": 6.7,
+   "sugars_100g": 6.7,
+   "fat_100g": 1.5,
+   "saturated-fat_100g": 1,
+   "fiber_100g": 0,
+   "salt_100g": 0.19,
+   "sodium_100g": 0.076
+  },
+  "nutrition_data": "on",
+  "nutrition_data_per": "100g",
+  "nutrition_data_prepared_per": "100g",
+  "product_name": "K-Classic fettarmer Joghurt mild",
+  "product_name_de": "K-Classic fettarmer Joghurt mild",
+  "product_quantity": 600,
+  "product_quantity_unit": "g",
+  "quantity": "4 x 150 g"
+ },
+ "status": 1,
+ "status_verbose": "product found"
+}

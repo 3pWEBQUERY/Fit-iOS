@@ -63,19 +63,38 @@ private struct LenientDouble: Decodable {
     }
 }
 
-/// Text oder Liste von Texten (die Suche liefert Marken als Liste).
+/// Text oder Liste von Texten. Die Produkt-API liefert Marken als Text
+/// («K-Classic, Kaufland»), die Volltextsuche als Liste von Schlagwörtern
+/// («xx:k-classic»).
 private struct LenientStringList: Decodable {
     let values: [String]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let list = try? container.decode([String].self) {
-            values = list
+            values = list.map(Self.readableTag)
         } else if let text = try? container.decode(String.self) {
             values = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         } else {
             values = []
         }
+    }
+
+    /// Macht aus einem Schlagwort wie «xx:k-classic» einen lesbaren Namen
+    /// («K Classic»). Normal geschriebene Namen bleiben unverändert.
+    static func readableTag(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespaces)
+        // Sprachpräfix der Taxonomie («xx:», «en:», «de:») entfernen.
+        let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        if parts.count == 2, parts[0].count == 2, parts[0].allSatisfy({ $0.isLetter && $0.isLowercase }) {
+            text = String(parts[1])
+        }
+        // Nur reine Schlagwörter (klein geschrieben) umformen.
+        guard text == text.lowercased() else { return text }
+        return text
+            .split(separator: "-")
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .joined(separator: " ")
     }
 }
 
@@ -206,7 +225,9 @@ enum OpenFoodFactsDecoder {
     }
 
     /// Antwort der Volltextsuche (Search-a-licious). Treffer ohne Namen oder
-    /// ohne gültigen Barcode werden ausgelassen.
+    /// ohne gültigen Barcode werden ausgelassen. Der Suchindex enthält oft
+    /// keine Nährwerte und Marken nur als Schlagwort; die vollständigen Daten
+    /// holt `OpenFoodFactsService.search` danach über die Produkt-API.
     static func decodeSearch(_ data: Data) throws -> [OpenFoodFactsProduct] {
         guard let envelope = try? JSONDecoder().decode(SearchEnvelope.self, from: data) else {
             throw OpenFoodFactsError.invalidResponse
@@ -228,6 +249,10 @@ actor OpenFoodFactsService {
     private let transport: HTTPTransport
     private let userAgent: String
     private var searchLimiter = SlidingWindowLimiter(limit: 10, window: 60)
+    /// Open Food Facts erlaubt 100 Produktabfragen pro Minute; die App bleibt darunter.
+    private var productLimiter = SlidingWindowLimiter(limit: 90, window: 60)
+    /// Treffer pro Suche. Jeder Treffer kostet danach eine Produktabfrage.
+    static let searchPageSize = 10
     private let now: @Sendable () -> Date
 
     /// - Parameter userAgent: z. B. `Fit/1.0 (kontakt@example.ch)`, wie von
@@ -244,7 +269,7 @@ actor OpenFoodFactsService {
         return components.url!
     }
 
-    static func searchURL(query: String, pageSize: Int = 20) -> URL {
+    static func searchURL(query: String, pageSize: Int = searchPageSize) -> URL {
         var components = URLComponents(string: "https://search.openfoodfacts.org/search")!
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
@@ -287,6 +312,38 @@ actor OpenFoodFactsService {
         guard (200..<300).contains(response.statusCode) else {
             throw OpenFoodFactsError.unavailable(status: response.statusCode)
         }
-        return try OpenFoodFactsDecoder.decodeSearch(data)
+        let hits = try OpenFoodFactsDecoder.decodeSearch(data)
+        return await withDetails(hits)
+    }
+
+    /// Ergänzt die Treffer der Volltextsuche um Nährwerte und Markennamen aus
+    /// der Produkt-API (eine Abfrage pro Treffer, gleichzeitig). Treffer, deren
+    /// Abfrage scheitert oder das Kontingent überschreitet, bleiben unverändert.
+    private func withDetails(_ hits: [OpenFoodFactsProduct]) async -> [OpenFoodFactsProduct] {
+        var requests: [(barcode: String, request: URLRequest)] = []
+        for hit in hits {
+            guard case .success = productLimiter.tryAcquire(now: now()) else { break }
+            requests.append((hit.barcode, request(Self.productURL(barcode: hit.barcode))))
+        }
+        guard !requests.isEmpty else { return hits }
+
+        let transport = self.transport
+        let details = await withTaskGroup(of: (String, OpenFoodFactsProduct?).self) { group in
+            for item in requests {
+                group.addTask {
+                    guard let (data, response) = try? await transport.send(item.request),
+                          (200..<300).contains(response.statusCode),
+                          let decoded = try? OpenFoodFactsDecoder.decodeProduct(data, barcode: item.barcode)
+                    else { return (item.barcode, nil) }
+                    return (item.barcode, decoded)
+                }
+            }
+            var found: [String: OpenFoodFactsProduct] = [:]
+            for await (barcode, product) in group {
+                if let product { found[barcode] = product }
+            }
+            return found
+        }
+        return hits.map { details[$0.barcode] ?? $0 }
     }
 }

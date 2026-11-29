@@ -70,6 +70,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 
 - App: `POST /api/v1/auth/device` legt ein anonymes Konto an und gibt ein Bearer-Token zurück (Keychain). Optional «Mit Apple anmelden»; das Identity-Token wird gegen Apples JWKS geprüft (`jose`).
 - Admin: E-Mail und Passwort, argon2id (`@node-rs/argon2`), httpOnly-Cookie, Login-Rate-Limit.
+- Das Konto aus `ADMIN_EMAIL`/`ADMIN_PASSWORD` gleicht der Pre-Deploy-Schritt ab (`src/lib/auth/bootstrap-admin.ts`): fehlt es, wird es angelegt; wurde `ADMIN_PASSWORD` in Railway geändert, gilt nach dem nächsten Deployment das neue Passwort (Sitzungen und Anmeldesperre werden aufgehoben). Bei unveränderter Variable bleibt ein im Admin geändertes Passwort bestehen. `AdminUser.envPasswordHash` merkt sich den zuletzt übernommenen Wert.
 - Beide Sitzungsarten liegen in `Session`; gespeichert wird nur der SHA-256-Hash des Tokens.
 - Rate-Limits liegen in Postgres (`RateLimit`), damit sie über Neustarts und Replikate hinweg gelten.
 
@@ -106,7 +107,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - `SyncEngine`, `SyncLocalStore` und `LocalStore` sind `@MainActor`, weil sie den `mainContext` von SwiftData benutzen.
 - Das Gerätekonto entsteht erst nach der Einwilligung im Onboarding. Antwortet der Server mit 401 oder fehlt das Token zu vorhandenen Kontodaten (Geräte-Backup), entfernt `SyncCoordinator` die lokalen Daten und zeigt einen Hinweis; nichts wird in ein neues Konto hochgeladen (Löschungen gewinnen). Ein nur vorübergehend gesperrter Schlüsselbund (`KeychainStore.lookup() == .unavailable`) löst das nicht aus.
 - Fotos werden zuerst lokal abgelegt (`pendingImageFile`) und beim nächsten Abgleich über presign → PUT → confirm hochgeladen.
-- Open Food Facts wird nie beim Tippen abgefragt, nur nach «In Open Food Facts suchen» (höchstens 10 Suchen pro Minute) und beim Barcode-Scan. Übernommene Treffer gehen als OFF-Snapshot über die Outbox (Entität `food`) an den Server.
+- Open Food Facts wird nie beim Tippen abgefragt, nur nach «In Open Food Facts suchen» (höchstens 10 Suchen pro Minute) und beim Barcode-Scan. Die Volltextsuche (`search.openfoodfacts.org`) liefert oft keine Nährwerte und Marken nur als Schlagwort («xx:k-classic»); `OpenFoodFactsService.search` ergänzt deshalb jeden Treffer über `/api/v2/product/{barcode}` (10 Treffer pro Suche, höchstens 90 Produktabfragen pro Minute). `/api/v2/search` und `cgi/search.pl` antworteten beim Bau wiederholt mit 503 und werden nicht benutzt. Übernommene Treffer gehen als OFF-Snapshot über die Outbox (Entität `food`) an den Server.
 - HealthKit-Werte bleiben im Speicher von `HealthKitService` und werden weder in SwiftData noch an den Server geschrieben. Ausnahme: Ein in der App erfasstes Gewicht wird auf Wunsch nach Health geschrieben.
 - `content/exercises.json` und `content/guides.json` sind als Ressourcen eingebunden und füllen die Bibliothek beim ersten Start; danach gewinnt der Stand vom Server.
 - Farben kommen aus `Assets.xcassets` (`AccentColor`, `MacroProtein`, `MacroCarbs`, `MacroFat`, `Water`), jeweils hell und dunkel.
@@ -115,7 +116,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 
 - Ein Projekt `fit` mit den Environments `production` und `staging`, je ein Service `web`, Postgres und Bucket `media`. Region EU West (`europe-west4-drams3a`), Bucket-Region `ams`.
 - Variablen nur über Variable References (siehe `.railway/railway.ts`). `ADMIN_PASSWORD` ist in Railway gesetzt (`preserve()`), nie im Repo.
-- Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: erster Admin, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
+- Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: Admin-Konto abgleichen, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
 - Watch-Patterns am Dienst `web`: Nur Änderungen unter `apps/web/**`, `content/**` und an den pnpm-Dateien lösen ein Deployment aus.
 - Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
 - Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.

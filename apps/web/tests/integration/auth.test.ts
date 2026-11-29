@@ -27,6 +27,7 @@ import { POST as logout } from "@/app/api/v1/auth/logout/route";
 import { GET as getMe } from "@/app/api/v1/me/route";
 import { verifyAppleIdentityToken, AppleTokenError } from "@/lib/auth/apple";
 import { authenticateAdmin, LOGIN_MAX_PER_ACCOUNT } from "@/lib/auth/admin-login";
+import { syncBootstrapAdmin } from "@/lib/auth/bootstrap-admin";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import {
   createSession,
@@ -267,6 +268,68 @@ describe("Mit Apple anmelden", () => {
       none,
     );
     expect(response.status).toBe(401);
+  });
+});
+
+describe("Admin-Konto aus den Variablen", () => {
+  const email = "betrieb@example.ch";
+  const first = "erstes-passwort-123";
+  const second = "zweites-passwort-456";
+  const login = (password: string) => authenticateAdmin(email, password, "test-client");
+
+  it("legt das Konto an und lässt es bei unveränderter Variable in Ruhe", async () => {
+    expect(await syncBootstrapAdmin(db, {})).toBe("skipped");
+    expect(await syncBootstrapAdmin(db, { email: "Betrieb@Example.ch", password: first })).toBe(
+      "created",
+    );
+    expect((await login(first)).ok).toBe(true);
+    expect(await syncBootstrapAdmin(db, { email, password: first })).toBe("unchanged");
+    expect(await db.adminUser.count()).toBe(1);
+  });
+
+  it("übernimmt ein in Railway geändertes Passwort und beendet alte Sitzungen", async () => {
+    await syncBootstrapAdmin(db, { email, password: first });
+    const admin = await db.adminUser.findUniqueOrThrow({ where: { email } });
+    const { token } = await createSession({ kind: "ADMIN", adminUserId: admin.id });
+    // Fehlversuche mit dem neuen Passwort sperren das Konto beinahe.
+    for (let attempt = 0; attempt < LOGIN_MAX_PER_ACCOUNT; attempt += 1) await login(second);
+
+    expect(await syncBootstrapAdmin(db, { email, password: second })).toBe("password_reset");
+
+    expect((await login(second)).ok).toBe(true);
+    expect((await login(first)).ok).toBe(false);
+    expect(await findValidSession(token, "ADMIN")).toBeNull();
+    expect(await db.auditLog.count({ where: { action: "auth.password_reset" } })).toBe(1);
+    // Ein weiteres Deployment mit derselben Variable ändert nichts mehr.
+    expect(await syncBootstrapAdmin(db, { email, password: second })).toBe("unchanged");
+  });
+
+  it("behält ein im Admin geändertes Passwort, solange die Variable gleich bleibt", async () => {
+    await syncBootstrapAdmin(db, { email, password: first });
+    await db.adminUser.update({
+      where: { email },
+      data: { passwordHash: await hashPassword("im-admin-geaendert-789") },
+    });
+
+    expect(await syncBootstrapAdmin(db, { email, password: first })).toBe("unchanged");
+    expect((await login("im-admin-geaendert-789")).ok).toBe(true);
+    expect((await login(first)).ok).toBe(false);
+  });
+
+  it("gleicht ein Konto ab, das vor dieser Regel angelegt wurde", async () => {
+    await db.adminUser.create({
+      data: { email, name: "Administrator", passwordHash: await hashPassword(first) },
+    });
+    // Variable passt zum Passwort: nur merken.
+    expect(await syncBootstrapAdmin(db, { email, password: first })).toBe("unchanged");
+    expect(
+      (await db.adminUser.findUniqueOrThrow({ where: { email } })).envPasswordHash,
+    ).not.toBeNull();
+
+    await db.adminUser.update({ where: { email }, data: { envPasswordHash: null } });
+    // Variable passt nicht: Sie wurde in Railway geändert und gilt.
+    expect(await syncBootstrapAdmin(db, { email, password: second })).toBe("password_reset");
+    expect((await login(second)).ok).toBe(true);
   });
 });
 
