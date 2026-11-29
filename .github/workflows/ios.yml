@@ -73,6 +73,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Verkleinert ins Protokoll, damit sich die Bilder auch ohne Zugriff auf
+      # den Artefakt-Speicher ansehen lassen.
+      - name: Bildschirmfotos im Protokoll
+        if: always()
+        working-directory: /tmp
+        run: |
+          for shot in /tmp/fit-screenshots/*.png; do
+            [ -f "$shot" ] || continue
+            name=$(basename "$shot" .png)
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$shot" --out "/tmp/$name.jpg" >/dev/null
+            echo "=== SCREENSHOT $name BEGIN"
+            base64 -i "/tmp/$name.jpg" | fold -w 4000
+            echo "=== SCREENSHOT $name END"
+          done
+
       - name: Vollständiges Protokoll
         if: failure()
         run: tail -n 200 xcodebuild.log
