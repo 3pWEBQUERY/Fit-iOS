@@ -97,6 +97,8 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Zwei Schichten:
   - Kern ohne Apple-UI-Frameworks: `Fit/Models/Domain`, `Fit/Models/Sync`, `Fit/Services/Core` (Nährwerte, Kalorienziel, `Day`, UUIDv5, `APIClient`, `SyncEngine`, `OpenFoodFactsService`, Auswertungen, Markdown). `apps/ios/Package.swift` baut genau diese Ordner als `FitCore`, damit `swift test` sie ohne Xcode prüft. Dateien dort importieren nur Foundation.
   - Plattform: `Fit/Models/Store` (SwiftData), `Fit/Services/Platform` (LocalStore, SyncCoordinator, Keychain, HealthKit, Bilder), `Fit/ViewModels`, `Fit/Views`, `Fit/App`.
+- `.github/workflows/ios.yml` baut die App bei jedem Push unter `apps/ios/**` auf einem macOS-Runner und führt die Tests im Simulator aus. Als Test-Host zeigt `FitApp` nichts an und startet keinen Abgleich.
+- Ansichten, die eine SwiftData-Zeile über eine Navigation hinweg halten, prüfen `isRemoved`, bevor sie Felder lesen. Eingabefelder werden mit `Format.input` vorbelegt (kein Tausendertrennzeichen, zwei Nachkommastellen).
 - Tests liegen in `FitTests/Core` und laufen in beiden Welten (`#if canImport(Fit)`); Fixtures in `FitTests/Fixtures` sind aufgezeichnete Antworten von Open Food Facts.
 - Sync: Jede lokale Änderung ruft `store.markChanged(entity, id:)` bzw. `markDeleted` (Outbox) und danach `sync.localDataChanged()`. `SyncEngine` sendet die Outbox, holt dann alles ab dem Cursor und überschreibt lokale Zeilen nur, wenn für sie nichts mehr in der Outbox steht. Tombstones vom Server löschen lokal.
 - `SyncEngine`, `SyncLocalStore` und `LocalStore` sind `@MainActor`, weil sie den `mainContext` von SwiftData benutzen.

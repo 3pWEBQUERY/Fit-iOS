@@ -135,11 +135,31 @@ struct WorkoutDetailView: View {
     }
 
     var body: some View {
+        // Nach dem Löschen liest die Ansicht nichts mehr aus der Zeile.
+        if workout.isRemoved {
+            EmptyStateView(
+                systemImage: "trash",
+                title: "Workout gelöscht",
+                message: "Dieses Workout gibt es nicht mehr."
+            )
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         List {
             Section {
                 TextField("Name des Workouts", text: $workout.name)
                     .font(.headline)
-                    .onChange(of: workout.name) { _, _ in
+                    .onChange(of: workout.name) { _, name in
+                        // Der Server verlangt 1 bis 120 Zeichen; ein leeres Feld
+                        // während des Tippens wird nicht gesendet.
+                        if name.count > 120 {
+                            workout.name = String(name.prefix(120))
+                            return
+                        }
+                        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                         model.workoutChanged(workout, environment: environment)
                     }
                 if let start = workout.startedAt {
@@ -265,7 +285,7 @@ private struct SetRow: View {
         self.set = set
         self.exerciseName = exerciseName
         self.model = model
-        _weightText = State(initialValue: set.weightKg.map(Format.grams) ?? "")
+        _weightText = State(initialValue: set.weightKg.map(Format.input) ?? "")
         _repsText = State(initialValue: set.reps.map(String.init) ?? "")
     }
 
@@ -283,7 +303,8 @@ private struct SetRow: View {
                 .frame(maxWidth: 90)
                 .accessibilityLabel("Gewicht in Kilogramm, Satz \(number), \(exerciseName)")
                 .onChange(of: weightText) { _, text in
-                    let value = text.isEmpty ? nil : Format.parseNumber(text)
+                    // Ausserhalb von 0 bis 2000 kg lehnt der Server den Satz ab.
+                    let value = text.isEmpty ? nil : Format.parseNumber(text).flatMap { (0...2000).contains($0) ? $0 : nil }
                     if value != set.weightKg, text.isEmpty || value != nil {
                         set.weightKg = value
                         model.setChanged(set, environment: environment)
@@ -297,7 +318,7 @@ private struct SetRow: View {
                 .frame(maxWidth: 70)
                 .accessibilityLabel("Wiederholungen, Satz \(number), \(exerciseName)")
                 .onChange(of: repsText) { _, text in
-                    let value = text.isEmpty ? nil : Int(text)
+                    let value = text.isEmpty ? nil : Int(text).flatMap { (0...10_000).contains($0) ? $0 : nil }
                     if value != set.reps, text.isEmpty || value != nil {
                         set.reps = value
                         model.setChanged(set, environment: environment)

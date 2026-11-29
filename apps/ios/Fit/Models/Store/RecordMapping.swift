@@ -178,8 +178,11 @@ extension WorkoutRecord {
     }
 
     var dto: WorkoutDTO {
-        WorkoutDTO(
-            id: id, deletedAt: nil, rev: nil, name: name, date: Day(day) ?? Day.today(),
+        // Der Server verlangt 1 bis 120 Zeichen; ein leer gelassener Name wird ersetzt.
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return WorkoutDTO(
+            id: id, deletedAt: nil, rev: nil, name: trimmed.isEmpty ? "Workout" : String(trimmed.prefix(120)),
+            date: Day(day) ?? Day.today(),
             startedAt: startedAt, finishedAt: finishedAt, notes: notes
         )
     }

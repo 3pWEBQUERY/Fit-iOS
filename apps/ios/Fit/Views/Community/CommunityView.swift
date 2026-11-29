@@ -360,10 +360,17 @@ struct ReportSheet: View {
     @State private var details = ""
     @State private var isSending = false
     @State private var sent = false
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                if let errorMessage {
+                    Section {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
+                }
                 if sent {
                     Section {
                         Label("Danke. Die Meldung ist bei der Moderation eingegangen.", systemImage: "checkmark.circle.fill")
@@ -395,7 +402,13 @@ struct ReportSheet: View {
                         Button("Melden") {
                             Task {
                                 isSending = true
+                                errorMessage = nil
                                 sent = await model.report(target: item.target, id: item.id, reason: reason, details: details)
+                                if !sent {
+                                    // Der Fehler gehört in dieses Blatt, nicht in den Hinweis darunter.
+                                    errorMessage = model.actionError ?? "Die Meldung konnte nicht gesendet werden."
+                                    model.actionError = nil
+                                }
                                 isSending = false
                             }
                         }
