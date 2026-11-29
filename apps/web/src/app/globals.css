@@ -93,6 +93,8 @@
   --brand-warm: oklch(0.7 0.2 45);
   --brand-hot: oklch(0.6 0.26 355);
   --success: oklch(0.5 0.14 155);
+  /* Einzelserie in Diagrammen (gegen die Kartenfläche geprüft). */
+  --chart-series: #6340e8;
 }
 
 .dark {
@@ -133,6 +135,7 @@
   --brand-warm: oklch(0.74 0.19 45);
   --brand-hot: oklch(0.66 0.26 355);
   --success: oklch(0.78 0.17 155);
+  --chart-series: #8b6fff;
 }
 
 @layer base {

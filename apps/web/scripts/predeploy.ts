@@ -14,6 +14,7 @@ async function main() {
   const { hashPassword } = await import("../src/lib/auth/password");
   const { importLibraryIfEmpty } = await import("../src/lib/content/library");
   const { configureBucketCors } = await import("../src/lib/storage");
+  const { cleanupOrphanMedia } = await import("../src/lib/media");
   const { SITE_SETTING_KEYS } = await import("../src/lib/site-settings-keys");
 
   try {
@@ -62,6 +63,14 @@ async function main() {
         console.log(`Pre-Deploy: Bucket-CORS für ${config.APP_URL} gesetzt.`);
       } catch (error) {
         console.error("Pre-Deploy: Bucket-CORS konnte nicht gesetzt werden.", error);
+      }
+
+      // 5. Verwaiste Uploads entfernen.
+      try {
+        const removed = await cleanupOrphanMedia();
+        if (removed > 0) console.log(`Pre-Deploy: ${removed} verwaiste Uploads entfernt.`);
+      } catch (error) {
+        console.error("Pre-Deploy: Aufräumen verwaister Uploads fehlgeschlagen.", error);
       }
     }
   } finally {

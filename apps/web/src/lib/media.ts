@@ -178,3 +178,30 @@ export async function removeMedia(mediaId: string): Promise<void> {
     });
   }
 }
+
+const ORPHAN_AFTER_DAYS = 7;
+
+/**
+ * Entfernt Uploads, die seit einer Woche an keiner Zeile hängen (abgebrochene
+ * Formulare, nie bestätigte Uploads). Läuft im Pre-Deploy-Schritt.
+ */
+export async function cleanupOrphanMedia(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - ORPHAN_AFTER_DAYS * 24 * 60 * 60 * 1000);
+  const orphans = await db.media.findMany({
+    where: {
+      deletedAt: null,
+      createdAt: { lt: cutoff },
+      foods: { none: {} },
+      recipes: { none: {} },
+      foodEntries: { none: {} },
+      exercises: { none: {} },
+      guides: { none: {} },
+      posts: { none: {} },
+      challenges: { none: {} },
+    },
+    select: { id: true },
+    take: 500,
+  });
+  for (const orphan of orphans) await removeMedia(orphan.id);
+  return orphans.length;
+}

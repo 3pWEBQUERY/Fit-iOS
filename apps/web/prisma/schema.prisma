@@ -690,7 +690,8 @@ model Media {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  // Eigentümer (App) bzw. hochladender Admin. Genau eines der beiden ist gesetzt.
+  // Eigentümerin/Eigentümer (darf das Bild in der App sehen) und, falls im
+  // Admin hochgeladen, der hochladende Admin.
   userId      String? @db.Uuid
   adminUserId String? @db.Uuid
 

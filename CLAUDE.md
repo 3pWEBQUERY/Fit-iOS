@@ -29,7 +29,7 @@ Alle Befehle aus dem Repository-Root, sofern nicht anders angegeben.
 | Typecheck | `pnpm typecheck` |
 | Lint | `pnpm lint` |
 | Unit-/Integrationstests | `pnpm test` (Vitest, braucht Postgres, siehe unten) |
-| E2E-Tests | `pnpm test:e2e` (Playwright, startet App und S3-Emulator selbst) |
+| E2E-Tests | `pnpm test:e2e` (Playwright, baut die App, startet sie und den S3-Emulator selbst; mit `PLAYWRIGHT_CHROMIUM_PATH` lässt sich ein vorhandenes Chromium nutzen) |
 | Build | `pnpm build` |
 | Migration anlegen | `pnpm db:migrate -- --name <name>` |
 | Beispieldaten | `pnpm db:seed` |
@@ -39,7 +39,7 @@ Alle Befehle aus dem Repository-Root, sofern nicht anders angegeben.
 
 ### Lokale Datenbank
 
-Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev` und `fit_test` (Standard: `127.0.0.1:5433`, Benutzer `postgres`, ohne Passwort). `DATABASE_URL` steht in `apps/web/.env`, die Test-Datenbank in `TEST_DATABASE_URL` (Standard siehe `apps/web/tests/support/test-env.ts`). Die Erweiterung `pg_trgm` muss installierbar sein.
+Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_test` (Vitest) und `fit_e2e` (Playwright) (Standard: `127.0.0.1:5433`, Benutzer `postgres`, ohne Passwort). `DATABASE_URL` steht in `apps/web/.env`, die Test-Datenbank in `TEST_DATABASE_URL` (Standard siehe `apps/web/tests/support/test-env.ts`). Die Erweiterung `pg_trgm` muss installierbar sein.
 
 ## Web-Stack
 
@@ -81,8 +81,13 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev` und `fi
 
 ### Admin
 
-- Jede Admin-Mutation läuft über `adminAction()` (`src/lib/admin/action.ts`): Sitzung prüfen, Eingabe mit Zod validieren, in einer Transaktion schreiben und `AuditLog` füllen. Lesezugriffe auf Personendaten (Nutzerdetail, Export) werden ebenfalls protokolliert.
-- Listen sind serverseitig gefiltert, sortiert und paginiert; der Zustand steht in der URL.
+- Jede Admin-Mutation läuft über `adminMutation()` (`src/lib/admin/action.ts`): Sitzung prüfen, Transaktion öffnen, Sync-Sperre nehmen, schreiben und `AuditLog` in derselben Transaktion füllen. Lesezugriffe auf Personendaten (Detailseiten, Export) protokolliert `auditView()`.
+- Die meisten Bereiche sind Ressourcen-Definitionen in `src/lib/admin/resources/*.tsx` (Spalten, Filter, Sortierung, Formularfelder, `toData`). Die generischen Seiten `/admin/[resource]`, `/[id]` und `/new` sowie `saveResource`/`deleteResource`/`restoreResource` (`resource-actions.ts`) arbeiten für alle. Ein neuer Bereich ist eine neue Definition plus ein Eintrag in `resources/index.ts`.
+- Eigene Seiten haben nur Dashboard, Nutzerdetail (`/admin/users/[id]`) und Einstellungen. Zutaten und Sätze haben eigene Actions in `nested-actions.ts`.
+- Listen sind serverseitig gefiltert, sortiert und paginiert; der Zustand steht in der URL (GET-Formular, funktioniert ohne JavaScript). Filter heissen `f_<name>`.
+- Formularfelder sind serialisierbare Deskriptoren; das Zod-Schema entsteht daraus in `resources/engine.ts`. Fachliche Fehler wirft `toData` als `FieldError`.
+- `src/proxy.ts` leitet ohne Cookie nur optimistisch um. Die echte Prüfung ist `requireAdmin()` in jeder Seite und jeder Action.
+- Next.js 16 behält die vorherige Route kurz versteckt im DOM. Playwright-Tests warten deshalb auf sichtbare Inhalte und nach `goto` auf `networkidle`, bevor sie mit Client-Komponenten interagieren.
 
 ### Railway
 
