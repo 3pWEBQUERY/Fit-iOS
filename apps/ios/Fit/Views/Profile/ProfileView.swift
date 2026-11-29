@@ -316,8 +316,13 @@ struct ProfileView: View {
                 Task { await environment.sync.syncNow() }
             }
             .disabled(environment.sync.status == .syncing)
+            LabeledContent("Server", value: environment.config.environmentLabel)
         } footer: {
-            Text("\(environment.config.appName) \(environment.config.version)")
+            Text(
+                environment.config.isProduction
+                    ? "\(environment.config.appName) \(environment.config.version)"
+                    : "\(environment.config.appName) \(environment.config.version) · Dieser Build spricht mit der Testumgebung. Ihre Daten sind von der Produktion getrennt; im Admin siehst du sie nur unter der Staging-Adresse."
+            )
         }
     }
 

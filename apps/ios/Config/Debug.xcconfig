@@ -2,4 +2,5 @@
 
 // Basis-URL der API für Debug-Builds (Environment «staging»).
 // «$()» verhindert, dass xcconfig «//» als Kommentar liest.
+FIT_ENVIRONMENT = staging
 FIT_API_BASE_URL = https:/$()/web-staging-b22ac572.up.railway.app

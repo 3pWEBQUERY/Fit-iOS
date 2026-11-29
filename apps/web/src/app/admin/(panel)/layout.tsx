@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
+import { EnvironmentBadge } from "@/components/admin/environment-badge";
 import { MobileNav, SidebarNav, type NavGroup } from "@/components/admin/nav";
 import { Logo } from "@/components/site/logo";
 import { ThemeToggle } from "@/components/site/theme-toggle";
@@ -57,6 +58,7 @@ async function Shell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <MobileNav groups={navigation} />
             <span className="text-sm font-medium lg:hidden">Admin</span>
+            <EnvironmentBadge />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="hidden text-sm text-muted-foreground sm:inline">{admin.email}</span>

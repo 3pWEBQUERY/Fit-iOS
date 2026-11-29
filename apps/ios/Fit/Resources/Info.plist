@@ -49,6 +49,8 @@
 	<string>Die App schreibt dein erfasstes Gewicht in Apple Health, wenn du das erlaubst.</string>
 	<key>FitAPIBaseURL</key>
 	<string>$(FIT_API_BASE_URL)</string>
+	<key>FitEnvironment</key>
+	<string>$(FIT_ENVIRONMENT)</string>
 	<key>FitContactEmail</key>
 	<string>$(FIT_CONTACT_EMAIL)</string>
 	<key>FitPrivacyVersion</key>

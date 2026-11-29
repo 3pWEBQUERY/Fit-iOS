@@ -123,6 +123,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Ein Projekt `fit` mit den Environments `production` und `staging`, je ein Service `web`, Postgres und Bucket `media`. Region EU West (`europe-west4-drams3a`), Bucket-Region `ams`.
 - Variablen nur über Variable References (siehe `.railway/railway.ts`). `ADMIN_PASSWORD` ist in Railway gesetzt (`preserve()`), nie im Repo.
 - Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: Admin-Konto abgleichen, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
+- `production` und `staging` haben getrennte Datenbanken. Debug-Builds der App sprechen mit `staging`, Release-Builds mit `production`. Der Admin zeigt die Umgebung als Abzeichen (`RAILWAY_ENVIRONMENT_NAME`, `src/lib/environment.ts`), die App im Profil unter «Server» (`FIT_ENVIRONMENT`).
 - Watch-Patterns am Dienst `web`: Nur Änderungen unter `apps/web/**`, `content/**` und an den pnpm-Dateien lösen ein Deployment aus.
 - Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
 - Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.

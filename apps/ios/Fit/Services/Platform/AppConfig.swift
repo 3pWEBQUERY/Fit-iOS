@@ -9,6 +9,19 @@ struct AppConfig: Sendable {
     let contactEmail: String
     /// Fassung der Datenschutzerklärung, der im Onboarding zugestimmt wird.
     let privacyVersion: String
+    /// Umgebung des Servers: `production` oder `staging`. Beide haben eigene
+    /// Daten; Debug-Builds sprechen mit Staging.
+    var environmentName = "production"
+
+    var isProduction: Bool { environmentName == "production" }
+    /// Bezeichnung für die Anzeige im Profil.
+    var environmentLabel: String {
+        switch environmentName {
+        case "production": return "Produktion"
+        case "staging": return "Staging (Testdaten)"
+        default: return environmentName
+        }
+    }
 
     static let current: AppConfig = {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -23,7 +36,8 @@ struct AppConfig: Sendable {
             appName: string("CFBundleDisplayName").isEmpty ? "Fit" : string("CFBundleDisplayName"),
             version: string("CFBundleShortVersionString").isEmpty ? "1.0" : string("CFBundleShortVersionString"),
             contactEmail: string("FitContactEmail"),
-            privacyVersion: string("FitPrivacyVersion").isEmpty ? "2026-11-29" : string("FitPrivacyVersion")
+            privacyVersion: string("FitPrivacyVersion").isEmpty ? "2026-11-29" : string("FitPrivacyVersion"),
+            environmentName: string("FitEnvironment").isEmpty ? "production" : string("FitEnvironment").lowercased()
         )
     }()
 

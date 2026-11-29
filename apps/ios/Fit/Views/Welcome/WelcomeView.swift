@@ -13,23 +13,22 @@ struct WelcomeView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack {
-                hero(size: proxy.size)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        brand
-                        Spacer(minLength: proxy.size.height * 0.34)
-                        content
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 12)
-                    .padding(.bottom, 20)
-                    .frame(minHeight: proxy.size.height, alignment: .bottom)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    brand
+                    Spacer(minLength: proxy.size.height * 0.34)
+                    content
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+                .frame(minHeight: proxy.size.height, alignment: .bottom)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .background(Color.black)
+        // Als Hintergrund über den ganzen Bildschirm, auch unter Statusleiste
+        // und Home-Indikator.
+        .background { hero.ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
         .sheet(item: $sheet) { mode in
             AuthSheet(mode: mode)
@@ -38,27 +37,29 @@ struct WelcomeView: View {
 
     // MARK: - Hintergrund
 
-    private func hero(size: CGSize) -> some View {
-        ZStack {
+    private var hero: some View {
+        GeometryReader { screen in
             Image("WelcomeHero")
                 .resizable()
                 .scaledToFill()
-                .frame(width: size.width, height: size.height + 120, alignment: .top)
+                .frame(width: screen.size.width, height: screen.size.height, alignment: .top)
                 .clipped()
-            // Dunkelt nach unten ab, damit Text und Knöpfe lesbar bleiben.
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0.35), location: 0),
-                    .init(color: .clear, location: 0.18),
-                    .init(color: .clear, location: 0.38),
-                    .init(color: .black.opacity(0.82), location: 0.62),
-                    .init(color: .black, location: 0.8),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+                .overlay {
+                    // Dunkelt nach unten ab, damit Text und Knöpfe lesbar bleiben.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.4), location: 0),
+                            .init(color: .clear, location: 0.2),
+                            .init(color: .clear, location: 0.38),
+                            .init(color: .black.opacity(0.82), location: 0.6),
+                            .init(color: .black, location: 0.78),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
         }
-        .ignoresSafeArea()
+        .background(Color.black)
         .accessibilityHidden(true)
     }
 
