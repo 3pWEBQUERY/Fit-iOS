@@ -42,3 +42,6 @@ npm-debug.log*
 # Swift Package Manager (Tests der App-Logik)
 apps/ios/.build/
 apps/ios/Config/Local.xcconfig
+
+# Arbeitsverzeichnisse von Hilfsprozessen
+.claude/worktrees/
