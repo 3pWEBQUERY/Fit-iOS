@@ -14,7 +14,7 @@ Monorepo mit zwei Teilen und einem gemeinsamen Backend:
 - Quelle der Wahrheit ist Railway Postgres. SwiftData ist nur Cache und Offline-Puffer.
 - Kein Platzhalter-Code, keine TODOs, keine Mock-Daten in Produktionspfaden. Beispieldaten nur über `prisma/seed.ts`.
 - UI, Texte und Seed-Daten auf Deutsch in Schweizer Schreibweise («ss», nie «ß», Guillemets «…»).
-- Keine bezahlten Dritt-APIs, keine externen Auth-, Analytics- oder Food-Dienste. Erlaubt: Railway, Apple-Frameworks, Open Source. In der iOS-App keine Drittanbieter-Pakete.
+- Keine bezahlten Dritt-APIs, keine externen Auth-, Analytics- oder Food-Dienste. Erlaubt: Railway, Apple-Frameworks, Open Source. In der iOS-App keine Drittanbieter-Pakete. Ausnahme auf Wunsch der Betreiberin: E-Mail-Versand für «Passwort vergessen» über Resend.
 - Secrets nie ins Repo. `apps/web/.env.example` aktuell halten.
 - Vor dem Verwenden von Framework-APIs die aktuelle Doku lesen: Next.js liegt in `apps/web/node_modules/next/dist/docs/`, Railway unter `https://docs.railway.com/<slug>.md`.
 
@@ -68,7 +68,12 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 
 ### Auth
 
-- App: `POST /api/v1/auth/device` legt ein anonymes Konto an und gibt ein Bearer-Token zurück (Keychain). Optional «Mit Apple anmelden»; das Identity-Token wird gegen Apples JWKS geprüft (`jose`).
+- App, drei Wege zu einem Konto, alle liefern ein Bearer-Token (Keychain):
+  - anonym: `POST /api/v1/auth/device`;
+  - E-Mail und Passwort: `POST /api/v1/auth/register` und `/auth/login` (`src/lib/auth/user-accounts.ts`, argon2id, Sperre nach 5 Fehlversuchen pro Konto). Mit Token hängt `register` die Zugangsdaten an das bestehende anonyme Konto;
+  - «Mit Apple anmelden»: `POST /api/v1/auth/apple`, Identity-Token gegen Apples JWKS geprüft (`jose`). Ohne Token meldet der Endpunkt an oder legt ein Konto an, mit Token verknüpft er oder stellt wieder her.
+- «Passwort vergessen»: `/auth/password/forgot` sendet einen sechsstelligen Code (15 Minuten gültig, nur als Hash gespeichert, 5 Versuche), `/auth/password/reset` setzt das Passwort und beendet alle Sitzungen. Versand über die HTTPS-API von Resend (`src/lib/mail.ts`, Variablen `RESEND_API_KEY` und `MAIL_FROM`), weil Railway ausgehendes SMTP unterhalb des Pro-Plans sperrt. Ohne diese Variablen antwortet `forgot` mit 503 `mail_unavailable`.
+- E-Mail und Passwort sind nie Teil des Sync; das Profil liefert `email` und `hasPassword` nur lesend.
 - Admin: E-Mail und Passwort, argon2id (`@node-rs/argon2`), httpOnly-Cookie, Login-Rate-Limit.
 - Das Konto aus `ADMIN_EMAIL`/`ADMIN_PASSWORD` gleicht der Pre-Deploy-Schritt ab (`src/lib/auth/bootstrap-admin.ts`): fehlt es, wird es angelegt; wurde `ADMIN_PASSWORD` in Railway geändert, gilt nach dem nächsten Deployment das neue Passwort (Sitzungen und Anmeldesperre werden aufgehoben). Bei unveränderter Variable bleibt ein im Admin geändertes Passwort bestehen. `AdminUser.envPasswordHash` merkt sich den zuletzt übernommenen Wert.
 - Beide Sitzungsarten liegen in `Session`; gespeichert wird nur der SHA-256-Hash des Tokens.

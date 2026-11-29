@@ -33,6 +33,9 @@ export function serializeProfile(user: User) {
     ...base(user),
     displayName: user.displayName,
     appleLinked: user.appleSub !== null,
+    // Nur lesbar: E-Mail und Passwort ändern die Anmelde-Endpunkte, nicht der Sync.
+    email: user.email,
+    hasPassword: user.passwordHash !== null,
     birthYear: user.birthYear,
     sex: user.sex,
     heightCm: user.heightCm,

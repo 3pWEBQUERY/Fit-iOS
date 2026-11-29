@@ -78,6 +78,10 @@ export default defineRailway((ctx) => {
       CONTACT_EMAIL: "a.sulschani@icloud.com",
       ADMIN_EMAIL: "a.sulschani@icloud.com",
       ADMIN_PASSWORD: preserve(),
+      // E-Mail-Versand für «Passwort vergessen» (Resend). Beide Werte werden in
+      // Railway gesetzt; ohne sie ist das Zurücksetzen per E-Mail nicht verfügbar.
+      RESEND_API_KEY: preserve(),
+      MAIL_FROM: preserve(),
     },
   });
 

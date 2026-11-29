@@ -39,12 +39,15 @@ export default function DatenschutzPage() {
       <section>
         <h2>3. Welche Daten wir bearbeiten</h2>
         <p>
-          <strong className="text-foreground">Konto.</strong> Beim ersten Start legt die App ein
-          anonymes Konto mit einer zufälligen Kennung an. Auf deinem Gerät wird dazu ein
-          Zugangsschlüssel im Schlüsselbund gespeichert. Nutzt du freiwillig «Mit Apple anmelden»,
-          speichern wir die von Apple vergebene, nur für diese App gültige Nutzerkennung, damit du
-          dein Konto auf einem anderen Gerät wiederherstellen kannst. Deine E-Mail-Adresse und
-          deinen Namen erhalten wir dabei nicht.
+          <strong className="text-foreground">Konto.</strong> Du kannst die App ohne Angaben
+          mit einem anonymen Konto nutzen, das nur eine zufällige Kennung hat. Auf deinem Gerät
+          wird dazu ein Zugangsschlüssel im Schlüsselbund gespeichert. Registrierst du dich mit
+          E-Mail und Passwort, speichern wir deine E-Mail-Adresse und einen nicht umkehrbaren
+          Hash deines Passworts; das Passwort selbst kennen wir nicht. Forderst du «Passwort
+          vergessen» an, senden wir dir über den E-Mail-Dienst Resend einen Code zu. Nutzt du
+          «Mit Apple anmelden», speichern wir die von Apple vergebene, nur für diese App gültige
+          Nutzerkennung, damit du dein Konto auf einem anderen Gerät wiederfindest. Deine
+          E-Mail-Adresse und deinen Namen erhalten wir von Apple nicht.
         </p>
         <p>
           <strong className="text-foreground">Profil und Ziele.</strong> Geburtsjahr, Geschlecht,

@@ -54,8 +54,11 @@ export const users: ResourceDef = {
       name: (dir) => ({ displayName: { sort: dir, nulls: "last" } }),
     },
     search: {
-      placeholder: "Anzeigename oder vollständige ID",
-      where: (query) => (isUuid(query) ? { id: query } : { displayName: contains(query) }),
+      placeholder: "Anzeigename, E-Mail oder vollständige ID",
+      where: (query) =>
+        isUuid(query)
+          ? { id: query }
+          : { OR: [{ displayName: contains(query) }, { email: contains(query) }] },
     },
     filters: [
       {
@@ -75,7 +78,7 @@ export const users: ResourceDef = {
         type: "select",
         options: [
           { value: "linked", label: "Verknüpft" },
-          { value: "anonymous", label: "Anonym" },
+          { value: "anonymous", label: "Nicht verknüpft" },
         ],
         where: (value) =>
           value === "linked" ? { appleSub: { not: null } } : value === "anonymous" ? { appleSub: null } : undefined,
@@ -88,7 +91,8 @@ export const users: ResourceDef = {
       { key: "active", label: "Zuletzt aktiv", render: (row) => <DateTimeCell value={typed<UserRow>(row).sessions[0]?.lastUsedAt} /> },
       { key: "entries", label: "Einträge", align: "right", render: (row) => typed<UserRow>(row)._count.foodEntries },
       { key: "workouts", label: "Workouts", align: "right", render: (row) => typed<UserRow>(row)._count.workouts },
-      { key: "apple", label: "Apple-ID", render: (row) => <YesNo value={typed<UserRow>(row).appleSub !== null} yes="Verknüpft" no="Anonym" /> },
+      { key: "email", label: "E-Mail", render: (row) => typed<UserRow>(row).email ?? <span className="text-muted-foreground">–</span> },
+      { key: "apple", label: "Apple-ID", render: (row) => <YesNo value={typed<UserRow>(row).appleSub !== null} yes="Verknüpft" no="Nein" /> },
       {
         key: "state",
         label: "Sperre",

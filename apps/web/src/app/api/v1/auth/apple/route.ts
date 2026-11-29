@@ -1,5 +1,15 @@
 import { z } from "zod";
-import { ApiError, authenticate, handle, json, readJson } from "@/lib/api/http";
+import { randomUUID } from "node:crypto";
+import {
+  ApiError,
+  authenticate,
+  bearerToken,
+  clientKey,
+  enforceRateLimit,
+  handle,
+  json,
+  readJson,
+} from "@/lib/api/http";
 import { deleteUserAccount } from "@/lib/account";
 import { AppleTokenError, verifyAppleIdentityToken } from "@/lib/auth/apple";
 import { createSession, revokeSession } from "@/lib/auth/session";
@@ -23,7 +33,12 @@ const bodySchema = z.object({
  * wird serverseitig gegen Apples JWKS geprüft.
  */
 export const POST = handle(async (request: Request) => {
-  const auth = await authenticate(request, { scope: "apple", limitPerMinute: 10 });
+  // Mit Token: verknüpfen oder wiederherstellen. Ohne Token (Startseite der
+  // App): anmelden oder ein neues Konto mit dieser Apple-ID anlegen.
+  const auth = bearerToken(request)
+    ? await authenticate(request, { scope: "apple", limitPerMinute: 10 })
+    : null;
+  if (!auth) await enforceRateLimit(`apple-signin:${clientKey(request)}`, 20, 60 * 60);
   const body = await readJson(request, bodySchema);
 
   let identity;
@@ -37,6 +52,24 @@ export const POST = handle(async (request: Request) => {
       throw new ApiError(401, "invalid_apple_token", error.message);
     }
     throw error;
+  }
+
+  if (!auth) {
+    const known = await db.user.findUnique({ where: { appleSub: identity.sub } });
+    if (known?.deletedAt) {
+      throw new ApiError(404, "not_found", "Das gesicherte Konto existiert nicht mehr.");
+    }
+    const user =
+      known ?? (await db.user.create({ data: { id: randomUUID(), appleSub: identity.sub } }));
+    const { token } = await createSession({
+      kind: "DEVICE",
+      userId: user.id,
+      userAgent: request.headers.get("user-agent"),
+    });
+    return json(
+      { status: known ? "restored" : "created", token, profile: serializeProfile(user) },
+      { status: known ? 200 : 201 },
+    );
   }
 
   const linked = await db.user.findUnique({ where: { appleSub: identity.sub } });

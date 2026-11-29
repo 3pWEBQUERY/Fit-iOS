@@ -116,6 +116,7 @@ export default async function UserDetailPage(props: PageProps<"/admin/users/[id]
           </h2>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
             <Fact label="Erstellt" value={displayDateTime(user.createdAt)} />
+            <Fact label="E-Mail" value={user.email ?? "Keine (anonym oder Apple)"} />
             <Fact label="Apple-ID" value={user.appleSub ? "Verknüpft" : "Nicht verknüpft"} />
             <Fact label="Alter" value={age ? `${age} Jahre` : "Keine Angabe"} />
             <Fact label="Geschlecht" value={user.sex ? SEX_LABELS[user.sex] : "Keine Angabe"} />

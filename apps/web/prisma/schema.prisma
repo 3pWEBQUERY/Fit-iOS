@@ -142,6 +142,12 @@ model User {
   // nach «Mit Apple anmelden».
   appleSub    String? @unique
 
+  // Anmeldung mit E-Mail und Passwort (optional). Die Adresse ist klein
+  // geschrieben gespeichert; das Passwort nur als argon2id-Hash.
+  email             String?   @unique
+  passwordHash      String?
+  passwordChangedAt DateTime?
+
   // Profil
   birthYear     Int?
   sex           Sex?
@@ -167,6 +173,7 @@ model User {
   blockedReason String?
 
   sessions          Session[]
+  passwordResets    PasswordReset[]
   foods             Food[]                   @relation("FoodOwner")
   createdFoods      Food[]                   @relation("FoodCreator")
   recipes           Recipe[]
@@ -210,6 +217,21 @@ model Session {
   @@index([userId])
   @@index([adminUserId])
   @@index([lastUsedAt])
+}
+
+/// Einmal-Code für «Passwort vergessen». Gespeichert wird nur der Hash.
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model AdminUser {

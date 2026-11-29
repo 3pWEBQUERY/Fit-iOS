@@ -258,6 +258,30 @@ describe("Mit Apple anmelden", () => {
     expect((await readBody<{ profile: { id: string } }>(me)).profile.id).toBe(first.userId);
   });
 
+  it("meldet ohne bestehendes Konto an: neues Konto beim ersten Mal, danach dasselbe", async () => {
+    const identityToken = await appleToken({ sub: "apple-user-neu" });
+    const created = await appleSignIn(
+      apiRequest("POST", "/api/v1/auth/apple", { body: { identityToken } }),
+      none,
+    );
+    expect(created.status).toBe(201);
+    const first = await readBody<{ status: string; token: string; profile: { id: string; appleLinked: boolean } }>(created);
+    expect(first.status).toBe("created");
+    expect(first.profile.appleLinked).toBe(true);
+    expect(await findValidSession(first.token, "DEVICE")).not.toBeNull();
+
+    const again = await appleSignIn(
+      apiRequest("POST", "/api/v1/auth/apple", { body: { identityToken } }),
+      none,
+    );
+    expect(again.status).toBe(200);
+    const second = await readBody<{ status: string; token: string; profile: { id: string } }>(again);
+    expect(second.status).toBe("restored");
+    expect(second.profile.id).toBe(first.profile.id);
+    expect(second.token).not.toBe(first.token);
+    expect(await db.user.count()).toBe(1);
+  });
+
   it("lehnt ungültige Identity-Tokens mit 401 ab", async () => {
     const { token } = await signUp();
     const response = await appleSignIn(

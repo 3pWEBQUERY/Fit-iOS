@@ -11,6 +11,17 @@ const serverSchema = z.object({
   APPLE_BUNDLE_ID: z.string().min(1).default("ch.3pwebquery.fit"),
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(12).optional(),
+  // E-Mail-Versand für «Passwort vergessen» (Resend, HTTPS-API). Ohne diese
+  // Werte ist das Zurücksetzen per E-Mail nicht verfügbar.
+  // Leere Werte (wie in .env.example) gelten als nicht gesetzt.
+  RESEND_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  MAIL_FROM: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
 });
 
 const storageSchema = z.object({
