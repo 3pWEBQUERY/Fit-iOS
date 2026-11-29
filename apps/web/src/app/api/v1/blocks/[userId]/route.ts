@@ -1,10 +1,14 @@
 import { ApiError, authenticate, handle } from "@/lib/api/http";
 import { db } from "@/lib/db";
+import { blockUser } from "@/lib/social";
 import { isUuid } from "@/lib/uuid";
 
 type Context = RouteContext<"/api/v1/blocks/[userId]">;
 
-/** Blockiert ein Konto: Beiträge und Kommentare sind gegenseitig unsichtbar. */
+/**
+ * Blockiert ein Konto: Beiträge und Kommentare sind gegenseitig unsichtbar,
+ * gegenseitiges Folgen und offene Herausforderungen enden.
+ */
 export const PUT = handle<Context>(async (request, context) => {
   const auth = await authenticate(request, { scope: "community" });
   const { userId } = await context.params;
@@ -13,11 +17,7 @@ export const PUT = handle<Context>(async (request, context) => {
   }
   const target = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
   if (!target) throw new ApiError(404, "not_found", "Konto nicht gefunden.");
-  await db.block.upsert({
-    where: { blockerId_blockedId: { blockerId: auth.user.id, blockedId: userId } },
-    create: { blockerId: auth.user.id, blockedId: userId },
-    update: {},
-  });
+  await blockUser(auth.user.id, userId);
   return new Response(null, { status: 204 });
 });
 

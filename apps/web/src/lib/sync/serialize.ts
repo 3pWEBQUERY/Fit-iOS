@@ -1,4 +1,5 @@
 import type {
+  Achievement,
   Exercise,
   ExerciseSet,
   Food,
@@ -50,6 +51,9 @@ export function serializeProfile(user: User) {
     consentAt: iso(user.consentAt),
     consentVersion: user.consentVersion,
     onboardingCompletedAt: iso(user.onboardingCompletedAt),
+    avatarId: user.avatarId,
+    storyScope: user.storyScope,
+    pushScope: user.pushScope,
     blocked: user.blockedAt !== null,
   };
 }
@@ -170,6 +174,14 @@ export function serializeExerciseSet(set: ExerciseSet) {
     weightKg: set.weightKg,
     durationSec: set.durationSec,
     completed: set.completed,
+  };
+}
+
+export function serializeAchievement(achievement: Achievement) {
+  return {
+    ...base(achievement),
+    key: achievement.key,
+    unlockedAt: achievement.unlockedAt.toISOString(),
   };
 }
 

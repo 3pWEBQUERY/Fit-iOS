@@ -33,6 +33,12 @@ export const profileSchema = z.object({
   consentAt: nullableTimestamp,
   consentVersion: optionalText(40),
   onboardingCompletedAt: nullableTimestamp,
+  // Community-Einstellungen. Anders als die Felder oben bleiben sie unverändert,
+  // wenn eine ältere App-Version sie nicht mitsendet; `avatarId: null` entfernt
+  // das Profilbild.
+  avatarId: id.nullable().optional(),
+  storyScope: z.enum(["FOLLOWING", "EVERYONE"]).optional(),
+  pushScope: z.enum(["OFF", "FOLLOWING", "EVERYONE"]).optional(),
 });
 
 export const foodSchema = z.object({
@@ -129,6 +135,11 @@ export const exerciseSetSchema = z.object({
   completed: z.boolean().default(false),
 });
 
+export const achievementSchema = z.object({
+  key: z.string().regex(/^[a-z0-9_]{3,40}$/),
+  unlockedAt: timestamp,
+});
+
 export const SYNC_ENTITIES = [
   "profile",
   "food",
@@ -140,6 +151,7 @@ export const SYNC_ENTITIES = [
   "workout",
   "workoutExercise",
   "exerciseSet",
+  "achievement",
 ] as const;
 
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];

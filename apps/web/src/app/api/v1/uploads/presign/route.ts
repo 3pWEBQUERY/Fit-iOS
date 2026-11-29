@@ -7,7 +7,7 @@ const bodySchema = z.object({
   contentType: z.string().max(100),
   sizeBytes: z.number().int().positive(),
   /** Wofür das Bild gedacht ist; bestimmt, wer es sehen darf. */
-  purpose: z.enum(["foodEntry", "food", "recipe", "post"]),
+  purpose: z.enum(["foodEntry", "food", "recipe", "post", "avatar"]),
   /** Optional vom Client vergebene ID (für Wiederholungen nach Abbruch). */
   mediaId: z.uuid().optional(),
 });
@@ -21,7 +21,8 @@ export const POST = handle(async (request: Request) => {
       owner: { userId: auth.user.id },
       contentType: body.contentType,
       sizeBytes: body.sizeBytes,
-      access: body.purpose === "post" ? "AUTHENTICATED" : "PRIVATE",
+      // Beitragsbilder und Profilbilder sehen alle angemeldeten Mitglieder.
+      access: body.purpose === "post" || body.purpose === "avatar" ? "AUTHENTICATED" : "PRIVATE",
       mediaId: body.mediaId,
     }),
   );

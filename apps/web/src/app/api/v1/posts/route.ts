@@ -1,6 +1,8 @@
 import { ApiError, authenticate, enforceRateLimit, handle, json, parseQuery, readJson } from "@/lib/api/http";
 import { feedQuerySchema, getFeed, getPost, postInputSchema } from "@/lib/community";
 import { db } from "@/lib/db";
+import { requireDuelForPost } from "@/lib/duels";
+import { notifyNewPost } from "@/lib/push/notify";
 
 /** Feed: neueste sichtbare Beiträge, ohne blockierte Konten. */
 export const GET = handle(async (request: Request) => {
@@ -14,7 +16,16 @@ export const POST = handle(async (request: Request) => {
   const auth = await authenticate(request, { scope: "community" });
   const input = await readJson(request, postInputSchema);
 
-  if (!input.text && !input.imageId) {
+  const achievementKey = input.kind === "ACHIEVEMENT" ? input.payload?.key : undefined;
+  if (input.kind === "ACHIEVEMENT" && (typeof achievementKey !== "string" || !achievementKey)) {
+    throw new ApiError(422, "validation_failed", "Ein Erfolg braucht «payload.key».");
+  }
+  if (input.kind === "DUEL" && !input.duelId) {
+    throw new ApiError(422, "validation_failed", "Ein Wettkampf-Beitrag braucht «duelId».");
+  }
+  // Erfolge und Wettkampf-Ergebnisse stellt die App aus den Daten selbst dar.
+  const selfContained = input.kind === "ACHIEVEMENT" || input.kind === "DUEL";
+  if (!input.text && !input.imageId && !selfContained) {
     throw new ApiError(422, "validation_failed", "Ein Beitrag braucht Text oder ein Bild.");
   }
 
@@ -46,6 +57,7 @@ export const POST = handle(async (request: Request) => {
     });
     if (!challenge) throw new ApiError(422, "validation_failed", "Unbekannte Challenge.");
   }
+  if (input.duelId) await requireDuelForPost(auth.user.id, input.duelId);
 
   await db.post.create({
     data: {
@@ -56,8 +68,11 @@ export const POST = handle(async (request: Request) => {
       imageId: input.imageId,
       payload: input.payload ?? undefined,
       challengeId: input.challengeId,
+      duelId: input.duelId,
     },
   });
   const post = await getPost(auth.user.id, input.id);
+  // Erst nach dem Speichern und ohne die Antwort aufzuhalten.
+  notifyNewPost({ id: input.id, userId: auth.user.id, kind: input.kind });
   return json({ post }, { status: 201 });
 });

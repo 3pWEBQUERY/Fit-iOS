@@ -1,4 +1,11 @@
-import { challenges, comments, posts, reports } from "@/lib/admin/resources/community";
+import {
+  achievements,
+  challenges,
+  comments,
+  duels,
+  posts,
+  reports,
+} from "@/lib/admin/resources/community";
 import { foodEntries } from "@/lib/admin/resources/food-entries";
 import { foods } from "@/lib/admin/resources/foods";
 import { exercises, guides } from "@/lib/admin/resources/library";
@@ -20,6 +27,8 @@ export const RESOURCES: ResourceDef[] = [
   comments,
   reports,
   challenges,
+  duels,
+  achievements,
   users,
   waitlist,
   auditLog,

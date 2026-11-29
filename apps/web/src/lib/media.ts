@@ -179,6 +179,28 @@ export async function removeMedia(mediaId: string): Promise<void> {
   }
 }
 
+/** Bilder, an denen keine Zeile mehr hängt. */
+const UNREFERENCED = {
+  deletedAt: null,
+  foods: { none: {} },
+  recipes: { none: {} },
+  foodEntries: { none: {} },
+  exercises: { none: {} },
+  guides: { none: {} },
+  posts: { none: {} },
+  challenges: { none: {} },
+  avatarOf: { none: {} },
+} as const;
+
+/** Entfernt ein Bild, sofern nichts mehr darauf verweist (z. B. ein ersetztes Profilbild). */
+export async function removeMediaIfUnreferenced(mediaId: string): Promise<void> {
+  const orphan = await db.media.findFirst({
+    where: { id: mediaId, ...UNREFERENCED },
+    select: { id: true },
+  });
+  if (orphan) await removeMedia(orphan.id);
+}
+
 const ORPHAN_AFTER_DAYS = 7;
 
 /**
@@ -188,17 +210,7 @@ const ORPHAN_AFTER_DAYS = 7;
 export async function cleanupOrphanMedia(now: Date = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - ORPHAN_AFTER_DAYS * 24 * 60 * 60 * 1000);
   const orphans = await db.media.findMany({
-    where: {
-      deletedAt: null,
-      createdAt: { lt: cutoff },
-      foods: { none: {} },
-      recipes: { none: {} },
-      foodEntries: { none: {} },
-      exercises: { none: {} },
-      guides: { none: {} },
-      posts: { none: {} },
-      challenges: { none: {} },
-    },
+    where: { ...UNREFERENCED, createdAt: { lt: cutoff } },
     select: { id: true },
     take: 500,
   });

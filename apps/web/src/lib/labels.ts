@@ -53,6 +53,8 @@ export const POST_KIND_LABELS = {
   WATER_STREAK: "Wasser-Streak",
   WEIGHT_MILESTONE: "Gewichts-Meilenstein",
   WORKOUT: "Workout",
+  ACHIEVEMENT: "Erfolg",
+  DUEL: "Wettkampf",
 } as const;
 
 export const CHALLENGE_METRIC_LABELS = {
@@ -60,6 +62,21 @@ export const CHALLENGE_METRIC_LABELS = {
   WATER_GOAL_DAYS: "Tage mit erreichtem Wasserziel",
   WORKOUTS: "Abgeschlossene Workouts",
   TRAINING_VOLUME_KG: "Trainingsvolumen in kg",
+} as const;
+
+export const DUEL_STATUS_LABELS = {
+  PENDING: "Offen",
+  ACTIVE: "Angenommen",
+  DECLINED: "Abgelehnt",
+  CANCELLED: "Zurückgezogen",
+} as const;
+
+export const STORY_SCOPE_LABELS = { FOLLOWING: "Gefolgte Konten", EVERYONE: "Alle" } as const;
+
+export const PUSH_SCOPE_LABELS = {
+  OFF: "Aus",
+  FOLLOWING: "Gefolgte Konten",
+  EVERYONE: "Alle",
 } as const;
 
 export const REPORT_REASON_LABELS = {

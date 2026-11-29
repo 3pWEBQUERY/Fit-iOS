@@ -4,9 +4,11 @@ import pg from "pg";
 import {
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
+  DUEL_ID,
   E2E_DATABASE_URL,
   ENTRY_ID,
   OATS_ID,
+  OPPONENT_ID,
   QUARK_ID,
   USER_ID,
 } from "./constants";
@@ -65,6 +67,31 @@ export default async function globalSetup() {
        VALUES (gen_random_uuid(), $1, CURRENT_DATE, 'DINNER', $2, 250, 'Magerquark',
                168, 30, 10, 0.5, now())`,
       [USER_ID, QUARK_ID],
+    );
+    // Community: ein zweites Konto, das Lena folgt und mit ihr im Wettkampf steht.
+    await client.query(
+      `INSERT INTO "User" ("id", "displayName", "updatedAt") VALUES ($1, 'Marco Gegner', now())`,
+      [OPPONENT_ID],
+    );
+    await client.query(`INSERT INTO "Follow" ("followerId", "followingId") VALUES ($1, $2)`, [
+      OPPONENT_ID,
+      USER_ID,
+    ]);
+    await client.query(
+      `INSERT INTO "Achievement" ("id", "userId", "key", "unlockedAt", "updatedAt")
+       VALUES (gen_random_uuid(), $1, 'first_workout', now(), now())`,
+      [USER_ID],
+    );
+    await client.query(
+      `INSERT INTO "Duel" ("id", "creatorId", "opponentId", "metric", "startDate", "endDate",
+                           "status", "respondedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'WORKOUTS', CURRENT_DATE, CURRENT_DATE + 6, 'ACTIVE', now(), now())`,
+      [DUEL_ID, USER_ID, OPPONENT_ID],
+    );
+    await client.query(
+      `INSERT INTO "PushDevice" ("id", "userId", "token", "environment")
+       VALUES (gen_random_uuid(), $1, $2, 'SANDBOX')`,
+      [USER_ID, "ab".repeat(32)],
     );
   } finally {
     await client.end();

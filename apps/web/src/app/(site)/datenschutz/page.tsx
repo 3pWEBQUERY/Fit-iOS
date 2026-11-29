@@ -52,7 +52,8 @@ export default function DatenschutzPage() {
         <p>
           <strong className="text-foreground">Profil und Ziele.</strong> Geburtsjahr, Geschlecht,
           Grösse, Aktivitätsniveau, Ziel sowie Kalorien-, Makro-, Wasser- und Gewichtsziel, sofern
-          du sie angibst, und optional ein Anzeigename für die Community.
+          du sie angibst, und optional ein Anzeigename und ein Profilbild für die Community.
+          Anzeigename und Profilbild sehen alle angemeldeten Mitglieder.
         </p>
         <p>
           <strong className="text-foreground">Gesundheitsbezogene Einträge.</strong> Was du in der
@@ -69,6 +70,29 @@ export default function DatenschutzPage() {
           und Kommentare sind für andere angemeldete Mitglieder zusammen mit deinem Anzeigenamen
           sichtbar. Der Fortschritt in Challenges wird aus deinen Einträgen berechnet und als Zahl
           in der Rangliste angezeigt.
+        </p>
+        <p>
+          <strong className="text-foreground">Folgen und Storys.</strong> Wir speichern, wem du
+          folgst und wer dir folgt. Andere Mitglieder sehen in deinem Profil, wie vielen Konten du
+          folgst und wie viele dir folgen, sowie deine freigeschalteten Erfolge. Deine Beiträge
+          erscheinen 24 Stunden lang zusätzlich als Story: bei allen, die dir folgen, und bei
+          Mitgliedern, die Storys von allen anzeigen lassen. Wir speichern, welche Storys du bereits
+          angesehen hast, damit sie als gesehen markiert sind; andere sehen das nicht.
+        </p>
+        <p>
+          <strong className="text-foreground">Wettkämpfe.</strong> Forderst du ein anderes Mitglied
+          heraus oder nimmst eine Herausforderung an, speichern wir die Beteiligten, die Messgrösse
+          und den Zeitraum. Der Stand wird aus euren Einträgen im Zeitraum berechnet und als Zahl
+          angezeigt: euch beiden und, wenn ihr dazu Beiträge teilt, auch in den Storys anderer
+          Mitglieder. Die einzelnen Einträge sieht dabei niemand.
+        </p>
+        <p>
+          <strong className="text-foreground">Push-Mitteilungen.</strong> Erlaubst du Mitteilungen,
+          speichern wir die von Apple vergebene Gerätekennung (Geräte-Token) zu deinem Konto. Wir
+          verwenden sie ausschliesslich, um Mitteilungen zuzustellen, etwa zu neuen Beiträgen,
+          Herausforderungen oder neuen Followern. Der Versand läuft über den Apple Push Notification
+          service; Apple erhält dabei das Geräte-Token und den Text der Mitteilung. Du kannst
+          Mitteilungen jederzeit in der App oder in den iOS-Einstellungen abschalten.
         </p>
         <p>
           <strong className="text-foreground">Technische Daten.</strong> Zeitpunkt der letzten

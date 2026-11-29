@@ -17,7 +17,9 @@ import { displayDateTime } from "@/lib/dates";
 import {
   ACTIVITY_LABELS,
   GOAL_LABELS,
+  PUSH_SCOPE_LABELS,
   SEX_LABELS,
+  STORY_SCOPE_LABELS,
   formatInteger,
   formatNumber,
   shortId,
@@ -53,8 +55,24 @@ export default async function UserDetailPage(props: PageProps<"/admin/users/[id]
   });
 
   const live = { userId: id, deletedAt: null };
-  const [foodEntries, water, weight, workouts, recipes, customFoods, posts, media, sessions, lastWeight, openReports] =
-    await Promise.all([
+  const [
+    foodEntries,
+    water,
+    weight,
+    workouts,
+    recipes,
+    customFoods,
+    posts,
+    media,
+    sessions,
+    lastWeight,
+    openReports,
+    followers,
+    following,
+    pushDevices,
+    achievements,
+    duels,
+  ] = await Promise.all([
       db.foodEntry.count({ where: live }),
       db.waterEntry.count({ where: live }),
       db.weightEntry.count({ where: live }),
@@ -75,6 +93,11 @@ export default async function UserDetailPage(props: PageProps<"/admin/users/[id]
           OR: [{ targetUserId: id }, { post: { userId: id } }, { comment: { userId: id } }],
         },
       }),
+      db.follow.count({ where: { followingId: id } }),
+      db.follow.count({ where: { followerId: id } }),
+      db.pushDevice.count({ where: { userId: id } }),
+      db.achievement.count({ where: live }),
+      db.duel.count({ where: { OR: [{ creatorId: id }, { opponentId: id }] } }),
     ]);
 
   const name = user.displayName ?? `Konto ${shortId(id)}`;
@@ -87,6 +110,8 @@ export default async function UserDetailPage(props: PageProps<"/admin/users/[id]
     { href: `/admin/recipes?f_user=${id}`, label: "Rezepte", count: recipes },
     { href: `/admin/foods?f_user=${id}`, label: "Eigene Lebensmittel", count: customFoods },
     { href: `/admin/posts?f_user=${id}`, label: "Beiträge", count: posts },
+    { href: `/admin/achievements?f_user=${id}`, label: "Erfolge", count: achievements },
+    { href: `/admin/duels?f_user=${id}`, label: "Wettkämpfe", count: duels },
   ];
 
   return (
@@ -159,6 +184,11 @@ export default async function UserDetailPage(props: PageProps<"/admin/users/[id]
               }
             />
             <Fact label="Bilder" value={String(media)} />
+            <Fact label="Follower" value={formatInteger(followers)} />
+            <Fact label="Folgt" value={formatInteger(following)} />
+            <Fact label="Storys von" value={STORY_SCOPE_LABELS[user.storyScope]} />
+            <Fact label="Push-Mitteilungen" value={PUSH_SCOPE_LABELS[user.pushScope]} />
+            <Fact label="Geräte mit Push-Mitteilungen" value={formatInteger(pushDevices)} />
           </dl>
         </section>
 

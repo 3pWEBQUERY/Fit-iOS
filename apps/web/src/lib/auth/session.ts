@@ -91,4 +91,7 @@ export async function revokeAllSessions(owner: {
     where: { ...owner, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  // Abgemeldete Geräte erhalten keine Push-Mitteilungen mehr; die App
+  // registriert sich nach der nächsten Anmeldung neu.
+  if (owner.userId) await db.pushDevice.deleteMany({ where: { userId: owner.userId } });
 }

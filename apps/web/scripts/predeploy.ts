@@ -17,6 +17,7 @@ async function main() {
   const { cleanupOrphanMedia } = await import("../src/lib/media");
   const { SITE_SETTING_KEYS } = await import("../src/lib/site-settings-keys");
   const { purgeStaleSessions } = await import("../src/lib/auth/session");
+  const { purgeOldStoryViews } = await import("../src/lib/stories");
 
   try {
     const config = env();
@@ -73,6 +74,10 @@ async function main() {
     // 6. Längst abgelaufene oder widerrufene Sitzungen entfernen.
     const purged = await purgeStaleSessions();
     if (purged > 0) console.log(`Pre-Deploy: ${purged} alte Sitzungen entfernt.`);
+
+    // 7. «Gesehen»-Einträge zu Beiträgen, die längst keine Story mehr sind.
+    const views = await purgeOldStoryViews();
+    if (views > 0) console.log(`Pre-Deploy: ${views} alte Story-Einträge entfernt.`);
   } finally {
     await disconnectDb();
   }

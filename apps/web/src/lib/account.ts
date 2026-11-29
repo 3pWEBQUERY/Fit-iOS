@@ -3,6 +3,7 @@ import { formatDay } from "@/lib/dates";
 import { isStorageConfigured } from "@/lib/env";
 import { deleteObject } from "@/lib/storage";
 import {
+  serializeAchievement,
   serializeExerciseSet,
   serializeFood,
   serializeFoodEntry,
@@ -43,6 +44,12 @@ export async function exportUserData(userId: string) {
     reports,
     blocks,
     sessions,
+    achievements,
+    following,
+    followers,
+    duels,
+    storyViews,
+    pushDevices,
   ] = await Promise.all([
     db.food.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
     db.recipe.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
@@ -64,6 +71,15 @@ export async function exportUserData(userId: string) {
     db.report.findMany({ where: { reporterId: userId }, orderBy: { createdAt: "asc" } }),
     db.block.findMany({ where: { blockerId: userId }, orderBy: { createdAt: "asc" } }),
     db.session.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    db.achievement.findMany({ where: { userId }, orderBy: { unlockedAt: "asc" } }),
+    db.follow.findMany({ where: { followerId: userId }, orderBy: { createdAt: "asc" } }),
+    db.follow.findMany({ where: { followingId: userId }, orderBy: { createdAt: "asc" } }),
+    db.duel.findMany({
+      where: { OR: [{ creatorId: userId }, { opponentId: userId }] },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.storyView.count({ where: { viewerId: userId } }),
+    db.pushDevice.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
   ]);
 
   return {
@@ -79,6 +95,7 @@ export async function exportUserData(userId: string) {
     workouts: workouts.map(serializeWorkout),
     workoutExercises: workoutExercises.map(serializeWorkoutExercise),
     exerciseSets: exerciseSets.map(serializeExerciseSet),
+    achievements: achievements.map(serializeAchievement),
     media: media.map((item) => ({
       id: item.id,
       contentType: item.contentType,
@@ -96,6 +113,7 @@ export async function exportUserData(userId: string) {
         imageId: post.imageId,
         payload: post.payload,
         challengeId: post.challengeId,
+        duelId: post.duelId,
       })),
       comments: comments.map((comment) => ({
         id: comment.id,
@@ -122,7 +140,33 @@ export async function exportUserData(userId: string) {
         status: report.status,
       })),
       blockedUserIds: blocks.map((block) => block.blockedId),
+      following: following.map((follow) => ({
+        userId: follow.followingId,
+        since: follow.createdAt.toISOString(),
+      })),
+      followers: followers.map((follow) => ({
+        userId: follow.followerId,
+        since: follow.createdAt.toISOString(),
+      })),
+      duels: duels.map((duel) => ({
+        id: duel.id,
+        createdAt: duel.createdAt.toISOString(),
+        role: duel.creatorId === userId ? "creator" : "opponent",
+        otherUserId: duel.creatorId === userId ? duel.opponentId : duel.creatorId,
+        metric: duel.metric,
+        startDate: formatDay(duel.startDate),
+        endDate: formatDay(duel.endDate),
+        status: duel.status,
+        respondedAt: duel.respondedAt?.toISOString() ?? null,
+      })),
+      storyViewCount: storyViews,
     },
+    // Das Geräte-Token selbst ist ein Zustellschlüssel und wird nicht exportiert.
+    pushDevices: pushDevices.map((device) => ({
+      environment: device.environment,
+      createdAt: device.createdAt.toISOString(),
+      lastSeenAt: device.lastSeenAt.toISOString(),
+    })),
     sessions: sessions.map((session) => ({
       createdAt: session.createdAt.toISOString(),
       lastUsedAt: session.lastUsedAt.toISOString(),

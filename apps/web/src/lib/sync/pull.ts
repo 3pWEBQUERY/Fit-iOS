@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { lockScopesForPull } from "@/lib/sync/lock";
 import {
+  serializeAchievement,
   serializeExercise,
   serializeExerciseSet,
   serializeFood,
@@ -26,6 +27,7 @@ type Kind =
   | "workout"
   | "workoutExercise"
   | "exerciseSet"
+  | "achievement"
   | "exercise"
   | "guide";
 
@@ -45,6 +47,7 @@ export type PullResponse = {
     workouts: ReturnType<typeof serializeWorkout>[];
     workoutExercises: ReturnType<typeof serializeWorkoutExercise>[];
     exerciseSets: ReturnType<typeof serializeExerciseSet>[];
+    achievements: ReturnType<typeof serializeAchievement>[];
     exercises: ReturnType<typeof serializeExercise>[];
     guides: ReturnType<typeof serializeGuide>[];
   };
@@ -53,7 +56,7 @@ export type PullResponse = {
 /**
  * Liefert alle Änderungen mit `rev > cursor`, die für die Person sichtbar
  * sind: eigene Zeilen (inkl. Admin-Änderungen und Tombstones), verwendete
- * globale Lebensmittel sowie Übungsbibliothek und Guides.
+ * globale Lebensmittel, eigene Erfolge sowie Übungsbibliothek und Guides.
  */
 export async function pullChanges(
   userId: string,
@@ -105,6 +108,9 @@ export async function pullChanges(
           SELECT 'exerciseSet', "id", "rev" FROM "ExerciseSet"
             WHERE "userId" = ${userId}::uuid AND "rev" > ${cursor}
           UNION ALL
+          SELECT 'achievement', "id", "rev" FROM "Achievement"
+            WHERE "userId" = ${userId}::uuid AND "rev" > ${cursor}
+          UNION ALL
           SELECT 'exercise', "id", "rev" FROM "Exercise" WHERE "rev" > ${cursor}
           UNION ALL
           SELECT 'guide', "id", "rev" FROM "Guide" WHERE "rev" > ${cursor}
@@ -138,6 +144,7 @@ export async function pullChanges(
         workouts,
         workoutExercises,
         exerciseSets,
+        achievements,
         exercises,
         guides,
       ] = [
@@ -155,6 +162,7 @@ export async function pullChanges(
           tx.workoutExercise.findMany({ where: { id: { in: ids } } }),
         ),
         await load("exerciseSet", (ids) => tx.exerciseSet.findMany({ where: { id: { in: ids } } })),
+        await load("achievement", (ids) => tx.achievement.findMany({ where: { id: { in: ids } } })),
         await load("exercise", (ids) => tx.exercise.findMany({ where: { id: { in: ids } } })),
         await load("guide", (ids) => tx.guide.findMany({ where: { id: { in: ids } } })),
       ];
@@ -175,6 +183,7 @@ export async function pullChanges(
           workouts: workouts.map(serializeWorkout),
           workoutExercises: workoutExercises.map(serializeWorkoutExercise),
           exerciseSets: exerciseSets.map(serializeExerciseSet),
+          achievements: achievements.map(serializeAchievement),
           exercises: exercises.map(serializeExercise),
           guides: guides.map(serializeGuide),
         },

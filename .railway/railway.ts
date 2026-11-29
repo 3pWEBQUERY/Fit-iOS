@@ -82,6 +82,11 @@ export default defineRailway((ctx) => {
       // Railway gesetzt; ohne sie ist das Zurücksetzen per E-Mail nicht verfügbar.
       RESEND_API_KEY: preserve(),
       MAIL_FROM: preserve(),
+      // Push-Mitteilungen (APNs). Die drei Werte werden in Railway gesetzt; ohne
+      // sie versendet der Server keine Mitteilungen.
+      APNS_KEY_ID: preserve(),
+      APNS_TEAM_ID: preserve(),
+      APNS_PRIVATE_KEY: preserve(),
     },
   });
 

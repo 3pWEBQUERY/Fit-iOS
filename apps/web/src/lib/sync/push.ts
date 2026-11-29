@@ -2,8 +2,10 @@ import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { parseDay } from "@/lib/dates";
 import { resolveOwnedImage, saveFood } from "@/lib/foods";
+import { removeMediaIfUnreferenced } from "@/lib/media";
 import { lockScopeForWrite } from "@/lib/sync/lock";
 import {
+  achievementSchema,
   exerciseSetSchema,
   foodEntrySchema,
   foodSchema,
@@ -63,12 +65,26 @@ async function applyUpsert(
   userId: string,
   change: PushChange,
   now: Date,
+  replacedMedia: string[],
 ): Promise<Outcome> {
   const { id } = change;
   switch (change.entity) {
     case "profile": {
       if (id !== userId) return rejected("forbidden", "Nur das eigene Profil ist änderbar.");
       const data = profileSchema.parse(change.data);
+      if (data.avatarId) {
+        if ((await resolveOwnedImage(tx, userId, data.avatarId)) === "invalid") {
+          return rejected("invalid_media", "Das Bild ist nicht verfügbar.");
+        }
+        // Als Profilbild ist das Bild für angemeldete Mitglieder sichtbar.
+        await tx.media.update({ where: { id: data.avatarId }, data: { access: "AUTHENTICATED" } });
+      }
+      if (data.avatarId !== undefined) {
+        const current = await tx.user.findUnique({ where: { id: userId }, select: { avatarId: true } });
+        if (current?.avatarId && current.avatarId !== data.avatarId) {
+          replacedMedia.push(current.avatarId);
+        }
+      }
       await tx.user.update({ where: { id: userId }, data });
       return applied;
     }
@@ -204,6 +220,29 @@ async function applyUpsert(
       await tx.exerciseSet.upsert({ where: { id }, create: { id, userId, ...data }, update: data });
       return applied;
     }
+
+    case "achievement": {
+      const data = achievementSchema.parse(change.data);
+      const existing = await tx.achievement.findUnique({ where: { id } });
+      const blocked = guard(existing, userId);
+      if (blocked) return blocked;
+      if (existing) {
+        if (existing.key !== data.key) {
+          return rejected("conflict", "Der Schlüssel eines Erfolgs lässt sich nicht ändern.");
+        }
+        await tx.achievement.update({ where: { id }, data: { unlockedAt: data.unlockedAt } });
+        return applied;
+      }
+      // Pro Konto gibt es jeden Erfolg nur einmal. Hat ein anderes Gerät ihn
+      // schon unter einer anderen ID gemeldet (oder wurde er entfernt), verwirft
+      // die App ihre Zeile; die gültige kommt mit dem nächsten Pull.
+      const sameKey = await tx.achievement.findUnique({
+        where: { userId_key: { userId, key: data.key } },
+      });
+      if (sameKey) return deleted;
+      await tx.achievement.create({ data: { id, userId, ...data } });
+      return applied;
+    }
   }
   // Unerreichbar; hält `now` für künftige Entitäten mit Zeitstempeln verfügbar.
   void now;
@@ -300,6 +339,14 @@ async function applyDelete(
       }
       return applied;
     }
+    case "achievement": {
+      const decision = own(await tx.achievement.findUnique({ where: { id } }));
+      if (typeof decision === "object") return decision;
+      if (decision === "delete") {
+        await tx.achievement.update({ where: { id }, data: { deletedAt: now } });
+      }
+      return applied;
+    }
   }
   return rejected("unknown_entity", "Unbekannte Entität.");
 }
@@ -311,7 +358,9 @@ async function applyDelete(
  */
 export async function applyPush(userId: string, changes: PushChange[]): Promise<PushResult[]> {
   if (changes.length === 0) return [];
-  return db.$transaction(
+  // Ersetzte Profilbilder werden erst nach erfolgreichem Speichern entfernt.
+  const replacedMedia: string[] = [];
+  const results = await db.$transaction(
     async (tx) => {
       // OFF-Snapshots sind globale Zeilen; ihr Schreiben braucht die globale Sperre.
       const touchesGlobal = changes.some((change) => change.entity === "food");
@@ -326,7 +375,7 @@ export async function applyPush(userId: string, changes: PushChange[]): Promise<
           outcome =
             change.op === "delete"
               ? await applyDelete(tx, userId, change, now)
-              : await applyUpsert(tx, userId, change, now);
+              : await applyUpsert(tx, userId, change, now, replacedMedia);
         } catch (error) {
           if (error instanceof z.ZodError) {
             const issue = error.issues[0];
@@ -344,4 +393,10 @@ export async function applyPush(userId: string, changes: PushChange[]): Promise<
     },
     { timeout: 30_000, maxWait: 10_000 },
   );
+  for (const mediaId of replacedMedia) {
+    await removeMediaIfUnreferenced(mediaId).catch((error) => {
+      console.error(`Ersetztes Profilbild ${mediaId} konnte nicht entfernt werden`, error);
+    });
+  }
+  return results;
 }

@@ -8,7 +8,9 @@ export const DEFAULT_WATER_GOAL_ML = 2000;
 
 export const postInputSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["TEXT", "MACROS", "WATER_STREAK", "WEIGHT_MILESTONE", "WORKOUT"]).default("TEXT"),
+  kind: z
+    .enum(["TEXT", "MACROS", "WATER_STREAK", "WEIGHT_MILESTONE", "WORKOUT", "ACHIEVEMENT", "DUEL"])
+    .default("TEXT"),
   text: z.string().trim().max(1000).nullish().transform((v) => (v ? v : null)),
   imageId: z.uuid().nullish().transform((v) => v ?? null),
   payload: z
@@ -16,6 +18,7 @@ export const postInputSchema = z.object({
     .nullish()
     .transform((v) => v ?? null),
   challengeId: z.uuid().nullish().transform((v) => v ?? null),
+  duelId: z.uuid().nullish().transform((v) => v ?? null),
 });
 
 export const commentInputSchema = z.object({
@@ -53,7 +56,23 @@ export async function hiddenUserIds(userId: string): Promise<string[]> {
   return [...ids];
 }
 
-function visiblePostWhere(hidden: string[]): Prisma.PostWhereInput {
+/** Autorin/Autor, wie Beiträge, Kommentare, Storys und Wettkämpfe sie ausliefern. */
+export const authorSelect = { id: true, displayName: true, avatarId: true } as const;
+
+export type AuthorRow = { id: string; displayName: string | null; avatarId: string | null };
+
+export function toAuthor(user: AuthorRow) {
+  return {
+    id: user.id,
+    displayName: user.displayName ?? DEFAULT_DISPLAY_NAME,
+    avatarId: user.avatarId,
+  };
+}
+
+export type PostAuthor = ReturnType<typeof toAuthor>;
+
+/** Sichtbare Beiträge: nicht gelöscht, nicht ausgeblendet, Konto weder gesperrt noch blockiert. */
+export function visiblePostWhere(hidden: string[]): Prisma.PostWhereInput {
   return {
     deletedAt: null,
     hiddenAt: null,
@@ -75,14 +94,20 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   return { createdAt, id };
 }
 
-type PostWithCounts = Prisma.PostGetPayload<{
-  include: {
-    user: { select: { id: true; displayName: true } };
-    _count: { select: { likes: true; comments: true } };
-  };
-}>;
+/** Was ein Beitrag für `serializePost` mitbringen muss. */
+export const postInclude = {
+  user: { select: authorSelect },
+  _count: {
+    select: {
+      likes: true,
+      comments: { where: { deletedAt: null, hiddenAt: null } },
+    },
+  },
+} satisfies Prisma.PostInclude;
 
-function serializePost(post: PostWithCounts, likedByMe: boolean, viewerId: string) {
+export type PostWithCounts = Prisma.PostGetPayload<{ include: typeof postInclude }>;
+
+export function serializePost(post: PostWithCounts, likedByMe: boolean, viewerId: string) {
   return {
     id: post.id,
     createdAt: post.createdAt.toISOString(),
@@ -91,13 +116,16 @@ function serializePost(post: PostWithCounts, likedByMe: boolean, viewerId: strin
     imageId: post.imageId,
     payload: post.payload,
     challengeId: post.challengeId,
-    author: { id: post.user.id, displayName: post.user.displayName ?? DEFAULT_DISPLAY_NAME },
+    duelId: post.duelId,
+    author: toAuthor(post.user),
     mine: post.userId === viewerId,
     likeCount: post._count.likes,
     commentCount: post._count.comments,
     likedByMe,
   };
 }
+
+export type PostDTO = ReturnType<typeof serializePost>;
 
 export async function getFeed(
   userId: string,
@@ -118,15 +146,7 @@ export async function getFeed(
           }
         : {}),
     },
-    include: {
-      user: { select: { id: true, displayName: true } },
-      _count: {
-        select: {
-          likes: true,
-          comments: { where: { deletedAt: null, hiddenAt: null } },
-        },
-      },
-    },
+    include: postInclude,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: options.limit + 1,
   });
@@ -155,12 +175,7 @@ export async function getPost(userId: string, postId: string) {
   const hidden = await hiddenUserIds(userId);
   const post = await db.post.findFirst({
     where: { id: postId, ...visiblePostWhere(hidden) },
-    include: {
-      user: { select: { id: true, displayName: true } },
-      _count: {
-        select: { likes: true, comments: { where: { deletedAt: null, hiddenAt: null } } },
-      },
-    },
+    include: postInclude,
   });
   if (!post) return null;
   const liked = await db.like.findUnique({ where: { postId_userId: { postId, userId } } });
@@ -177,7 +192,7 @@ export async function listComments(userId: string, postId: string) {
       user: { deletedAt: null, blockedAt: null },
       ...(hidden.length > 0 ? { userId: { notIn: hidden } } : {}),
     },
-    include: { user: { select: { id: true, displayName: true } } },
+    include: { user: { select: authorSelect } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 200,
   });
@@ -185,7 +200,7 @@ export async function listComments(userId: string, postId: string) {
     id: comment.id,
     createdAt: comment.createdAt.toISOString(),
     text: comment.text,
-    author: { id: comment.user.id, displayName: comment.user.displayName ?? DEFAULT_DISPLAY_NAME },
+    author: toAuthor(comment.user),
     mine: comment.userId === userId,
   }));
 }

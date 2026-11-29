@@ -15,9 +15,12 @@ import {
   userFilter,
 } from "@/lib/admin/resources/cells";
 import { day, text } from "@/lib/admin/resources/engine";
+import { parseDay, todayInZurich } from "@/lib/dates";
+import { isUuid } from "@/lib/uuid";
 import { FieldError, type FilterDef, type ResourceDef, type RowActionDef } from "@/lib/admin/resources/types";
 import {
   CHALLENGE_METRIC_LABELS,
+  DUEL_STATUS_LABELS,
   POST_KIND_LABELS,
   REPORT_REASON_LABELS,
   REPORT_STATUS_LABELS,
@@ -493,5 +496,136 @@ export const challenges: ResourceDef = {
       }
       return { ...values, imageId: (values.imageId as string | null) ?? null };
     },
+  },
+};
+
+type AchievementRow = Prisma.AchievementGetPayload<{
+  include: { user: { select: { id: true; displayName: true } } };
+}>;
+
+export const achievements: ResourceDef = {
+  slug: "achievements",
+  model: "achievement",
+  singular: "Erfolg",
+  plural: "Erfolge",
+  description:
+    "Freigeschaltete Erfolge der Nutzerinnen und Nutzer. Ein gelöschter Erfolg verschwindet beim nächsten Sync aus der App.",
+  group: "Community",
+  scope: "user",
+  softDelete: true,
+  canCreate: false,
+  canEdit: false,
+  canDelete: true,
+  title: (row) => typed<AchievementRow>(row).key,
+  list: {
+    include: { user: userSelect },
+    defaultSort: { key: "unlocked", dir: "desc" },
+    sorts: {
+      unlocked: (dir) => ({ unlockedAt: dir }),
+      key: (dir) => [{ key: dir }, { unlockedAt: "desc" }],
+    },
+    search: { placeholder: "Schlüssel des Erfolgs", where: (query) => ({ key: contains(query) }) },
+    filters: [userFilter, ...dayRangeFilters("unlockedAt")],
+    columns: [
+      { key: "unlocked", label: "Freigeschaltet", sortKey: "unlocked", render: (row) => <DateTimeCell value={typed<AchievementRow>(row).unlockedAt} /> },
+      { key: "user", label: "Nutzer", render: (row) => <UserCell user={typed<AchievementRow>(row).user} /> },
+      { key: "key", label: "Schlüssel", sortKey: "key", render: (row) => <span className="font-mono text-sm">{typed<AchievementRow>(row).key}</span> },
+    ],
+    emptyText: "Erfolge entstehen in der App und erscheinen hier nach dem nächsten Sync.",
+  },
+};
+
+type DuelRow = Prisma.DuelGetPayload<{
+  include: {
+    creator: { select: { id: true; displayName: true } };
+    opponent: { select: { id: true; displayName: true } };
+  };
+}>;
+
+const duelName = (user: { displayName: string | null }) => user.displayName ?? "Ohne Anzeigename";
+
+export const duels: ResourceDef = {
+  slug: "duels",
+  model: "duel",
+  singular: "Wettkampf",
+  plural: "Wettkämpfe",
+  description:
+    "Wettkämpfe zwischen zwei Konten. Der Stand wird aus den synchronisierten Einträgen im Zeitraum berechnet.",
+  group: "Community",
+  scope: "none",
+  softDelete: false,
+  canCreate: false,
+  canEdit: false,
+  canDelete: true,
+  title: (row) => `${duelName(typed<DuelRow>(row).creator)} gegen ${duelName(typed<DuelRow>(row).opponent)}`,
+  list: {
+    include: { creator: userSelect, opponent: userSelect },
+    defaultSort: { key: "created", dir: "desc" },
+    sorts: {
+      created: (dir) => ({ createdAt: dir }),
+      start: (dir) => ({ startDate: dir }),
+    },
+    filters: [
+      {
+        name: "user",
+        label: "Teilnehmende",
+        type: "text",
+        placeholder: "ID oder Anzeigename",
+        where: (value) =>
+          isUuid(value)
+            ? { OR: [{ creatorId: value }, { opponentId: value }] }
+            : {
+                OR: [
+                  { creator: { displayName: contains(value) } },
+                  { opponent: { displayName: contains(value) } },
+                ],
+              },
+      },
+      {
+        name: "status",
+        label: "Status",
+        type: "select",
+        options: options(DUEL_STATUS_LABELS),
+        where: (value) => (value in DUEL_STATUS_LABELS ? { status: value } : undefined),
+      },
+      {
+        name: "metric",
+        label: "Messgrösse",
+        type: "select",
+        options: options(CHALLENGE_METRIC_LABELS),
+        where: (value) => (value in CHALLENGE_METRIC_LABELS ? { metric: value } : undefined),
+      },
+    ],
+    columns: [
+      { key: "created", label: "Erstellt", sortKey: "created", render: (row) => <DateTimeCell value={typed<DuelRow>(row).createdAt} /> },
+      { key: "creator", label: "Herausgefordert von", render: (row) => <UserCell user={typed<DuelRow>(row).creator} /> },
+      { key: "opponent", label: "Gegen", render: (row) => <UserCell user={typed<DuelRow>(row).opponent} /> },
+      { key: "metric", label: "Messgrösse", render: (row) => CHALLENGE_METRIC_LABELS[typed<DuelRow>(row).metric] },
+      {
+        key: "start",
+        label: "Zeitraum",
+        sortKey: "start",
+        render: (row) => (
+          <span className="whitespace-nowrap">
+            <DayCell value={typed<DuelRow>(row).startDate} /> bis <DayCell value={typed<DuelRow>(row).endDate} />
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        label: "Status",
+        render: (row) => {
+          const duel = typed<DuelRow>(row);
+          // «Beendet» ist kein gespeicherter Status, sondern ergibt sich aus dem Enddatum.
+          const finished = duel.status === "ACTIVE" && duel.endDate < parseDay(todayInZurich());
+          return (
+            <Badge variant={duel.status === "ACTIVE" && !finished ? "default" : "secondary"}>
+              {finished ? "Beendet" : duel.status === "ACTIVE" ? "Läuft" : DUEL_STATUS_LABELS[duel.status]}
+            </Badge>
+          );
+        },
+      },
+    ],
+    emptyText: "Noch hat niemand jemanden zu einem Wettkampf herausgefordert.",
   },
 };

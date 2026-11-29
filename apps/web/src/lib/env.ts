@@ -22,6 +22,21 @@ const serverSchema = z.object({
     .string()
     .optional()
     .transform((value) => value?.trim() || undefined),
+  // Push-Mitteilungen über den Apple Push Notification service (Schlüssel
+  // «.p8» aus dem Apple-Developer-Konto). Ohne diese Werte versendet der
+  // Server keine Mitteilungen. Leere Werte gelten als nicht gesetzt.
+  APNS_KEY_ID: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  APNS_TEAM_ID: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  APNS_PRIVATE_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
 });
 
 const storageSchema = z.object({
