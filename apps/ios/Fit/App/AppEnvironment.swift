@@ -17,11 +17,15 @@ final class AppEnvironment {
     let openFoodFacts: OpenFoodFactsService
     let community: CommunityRepository
 
-    init(container: ModelContainer, config: AppConfig = .current) {
+    /// - Parameter transport: Netzwerkzugriff; Tests setzen hier eine Attrappe ein.
+    init(
+        container: ModelContainer,
+        config: AppConfig = .current,
+        transport: HTTPTransport = URLSessionTransport()
+    ) {
         self.config = config
         let keychain = KeychainStore()
         self.keychain = keychain
-        let transport = URLSessionTransport()
         let api = APIClient(
             baseURL: config.apiBaseURL,
             transport: transport,

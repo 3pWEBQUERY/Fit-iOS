@@ -11,6 +11,7 @@ import XCTest
 final class SwiftDataIntegrationTests: XCTestCase {
     private var container: ModelContainer!
     private var environment: AppEnvironment!
+    private var transport: StubTransport!
     private var store: LocalStore { environment.store }
 
     /// Die Speicher bleiben bis zum Prozessende bestehen. In Tests gerenderte
@@ -27,7 +28,9 @@ final class SwiftDataIntegrationTests: XCTestCase {
             apiBaseURL: URL(string: "https://127.0.0.1:9")!,
             appName: "Fit", version: "1.0", contactEmail: "", privacyVersion: "2026-11-29"
         )
-        environment = AppEnvironment(container: container, config: config)
+        // Jede Anfrage scheitert, solange ein Test keine Antwort hinterlegt.
+        transport = StubTransport()
+        environment = AppEnvironment(container: container, config: config, transport: transport)
     }
 
     override func tearDown() async throws {
@@ -140,6 +143,51 @@ final class SwiftDataIntegrationTests: XCTestCase {
         model.query = "migros"
         try await waitUntil { !model.isSearching }
         XCTAssertEqual(model.results.map(\.name), ["Birne"])
+    }
+
+    func testIncompleteOFFSnapshotIsRefreshedWhenTapped() async throws {
+        // So speicherte eine frühere Version Treffer der OFF-Suche.
+        let barcode = "4063367013751"
+        let stale = FoodRecord(
+            id: Identifiers.offFoodID(barcode: barcode), name: "Joghurt mild",
+            sourceRaw: FoodSource.openFoodFacts.rawValue, owned: false
+        )
+        stale.barcode = barcode
+        stale.brand = "xx:k-classic"
+        stale.lastUsedAt = Date()
+        store.context.insert(stale)
+        store.save()
+        transport.route("/api/v2/product/\(barcode).json", data: try Fixtures.data("off-product-4063367013751"))
+
+        let model = FoodSearchViewModel(environment: environment)
+        let fromSearch = await model.adoptRefreshing(stale.dto)
+        XCTAssertEqual(fromSearch.id, stale.id)
+        XCTAssertEqual(fromSearch.kcal, 64)
+        XCTAssertEqual(fromSearch.brand, "K-Classic")
+        // Der bessere Stand geht mit dem nächsten Abgleich an den Server.
+        XCTAssertTrue(try store.hasPendingOperation(entity: .food, id: stale.id))
+
+        // Vollständige Snapshots lösen keine weitere Abfrage aus.
+        let requestsBefore = transport.requests.count
+        let again = await model.refreshed(fromSearch)
+        XCTAssertEqual(again.kcal, 64)
+        XCTAssertEqual(transport.requests.count, requestsBefore)
+    }
+
+    func testIncompleteOFFSnapshotStaysUsableWithoutNetwork() async throws {
+        let barcode = "4063367013751"
+        let stale = FoodRecord(
+            id: Identifiers.offFoodID(barcode: barcode), name: "Joghurt mild",
+            sourceRaw: FoodSource.openFoodFacts.rawValue, owned: false
+        )
+        stale.barcode = barcode
+        store.context.insert(stale)
+        store.save()
+
+        let model = FoodSearchViewModel(environment: environment)
+        let record = await model.refreshed(stale)
+        XCTAssertEqual(record.id, stale.id)
+        XCTAssertNil(record.kcal)
     }
 
     func testAdoptingASearchResultAndLoggingIt() throws {

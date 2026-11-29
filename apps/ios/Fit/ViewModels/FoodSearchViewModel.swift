@@ -130,6 +130,29 @@ final class FoodSearchViewModel {
         return adopt(chosen)
     }
 
+    /// Übernimmt einen Treffer der eigenen Suche. Ist es ein unvollständiger
+    /// OFF-Snapshot (keine Nährwerte oder Marke nur als Schlagwort), wird er
+    /// vorher aus Open Food Facts aufgefrischt und der bessere Stand gespeichert.
+    func adoptRefreshing(_ food: FoodDTO) async -> FoodRecord {
+        if let product = await refreshedProduct(for: food) { return adopt(product) }
+        return adopt(food)
+    }
+
+    /// Wie `adoptRefreshing`, für ein Lebensmittel aus dem lokalen Speicher.
+    func refreshed(_ record: FoodRecord) async -> FoodRecord {
+        if let product = await refreshedProduct(for: record.dto) { return adopt(product) }
+        return record
+    }
+
+    private func refreshedProduct(for food: FoodDTO) async -> OpenFoodFactsProduct? {
+        guard food.source == FoodSource.openFoodFacts.rawValue, food.verified != true,
+              let barcode = food.barcode,
+              food.kcal == nil || OpenFoodFactsDecoder.isBrandTag(food.brand)
+        else { return nil }
+        guard let product = try? await environment.openFoodFacts.product(barcode: barcode) else { return nil }
+        return product
+    }
+
     /// Übernimmt einen Treffer der eigenen Suche in den lokalen Speicher.
     func adopt(_ food: FoodDTO) -> FoodRecord {
         let record = environment.store.cacheFood(food)

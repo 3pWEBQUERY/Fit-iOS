@@ -205,6 +205,21 @@ enum OpenFoodFactsError: Error, Equatable {
 
 /// Decoding der Antworten von Open Food Facts (ohne Netzwerk testbar).
 enum OpenFoodFactsDecoder {
+    /// `true` für ein Schlagwort der Taxonomie wie «xx:k-classic», wie es der
+    /// Suchindex statt eines Markennamens liefert.
+    static func isBrandTag(_ brand: String?) -> Bool {
+        guard let brand else { return false }
+        let parts = brand.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        return parts.count == 2 && parts[0].count == 2 && parts[0].allSatisfy { $0.isLetter && $0.isLowercase }
+    }
+
+    /// Marke zur Anzeige: Schlagwörter werden lesbar («K Classic»), echte
+    /// Namen bleiben unverändert.
+    static func readableBrand(_ brand: String?) -> String? {
+        guard let brand, !brand.isEmpty else { return nil }
+        return isBrandTag(brand) ? LenientStringList.readableTag(brand) : brand
+    }
+
     private struct ProductEnvelope: Decodable {
         let status: Int?
         let code: String?

@@ -137,7 +137,7 @@ private struct FoodSearchContent: View {
             if !recentFoods.isEmpty {
                 Section("Zuletzt verwendet") {
                     ForEach(recentFoods.prefix(15)) { food in
-                        foodButton(food.dto) { open(food) }
+                        foodButton(food.dto) { Task { open(await model.refreshed(food)) } }
                     }
                 }
             }
@@ -170,7 +170,7 @@ private struct FoodSearchContent: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.results, id: \.id) { food in
-                        foodButton(food) { open(model.adopt(food)) }
+                        foodButton(food) { Task { open(await model.adoptRefreshing(food)) } }
                     }
                 }
             } header: {
@@ -235,7 +235,7 @@ private struct FoodSearchContent: View {
         Button(action: action) {
             FoodResultRow(
                 name: food.name,
-                detail: food.brand ?? "",
+                detail: OpenFoodFactsDecoder.readableBrand(food.brand) ?? "",
                 kcal: food.kcal,
                 badge: food.owned == true ? "Eigenes" : (food.source == FoodSource.openFoodFacts.rawValue ? "OFF" : nil)
             )

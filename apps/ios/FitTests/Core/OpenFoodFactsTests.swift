@@ -132,6 +132,15 @@ final class OpenFoodFactsTests: XCTestCase {
         XCTAssertTrue(transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "User-Agent") == "Fit/1.0 (test)" })
     }
 
+    func testBrandTagsAreRecognisedAndMadeReadable() {
+        XCTAssertTrue(OpenFoodFactsDecoder.isBrandTag("xx:k-classic"))
+        XCTAssertFalse(OpenFoodFactsDecoder.isBrandTag("K-Classic"))
+        XCTAssertFalse(OpenFoodFactsDecoder.isBrandTag(nil))
+        XCTAssertEqual(OpenFoodFactsDecoder.readableBrand("xx:k-classic"), "K Classic")
+        XCTAssertEqual(OpenFoodFactsDecoder.readableBrand("Kaufland K-Classic"), "Kaufland K-Classic")
+        XCTAssertNil(OpenFoodFactsDecoder.readableBrand(""))
+    }
+
     func testSnapshotUsesDeterministicIDAndOFFSource() throws {
         let data = try Fixtures.data("off-product-3017620422003")
         let product = try XCTUnwrap(OpenFoodFactsDecoder.decodeProduct(data, barcode: "3017620422003"))
