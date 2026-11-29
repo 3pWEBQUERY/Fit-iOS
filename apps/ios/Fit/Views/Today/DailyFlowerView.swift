@@ -71,19 +71,27 @@ extension DailyMetric {
     }
 }
 
-/// Blütenblatt: breites, rundes Ende aussen, schmale Spitze zur Mitte (unten).
+/// Blütenblatt: breites, rundes Ende aussen (oben), schmales rundes Ende zur
+/// Mitte (unten). Die Seiten laufen auf die Mitte der Grafik zu, damit
+/// benachbarte Blätter überall denselben Abstand haben.
 struct PetalShape: Shape {
+    /// Breite des inneren Endes als Anteil der Gesamtbreite.
+    var innerWidthRatio: CGFloat = 0.27
+
     func path(in rect: CGRect) -> Path {
-        let tip = CGPoint(x: rect.midX, y: rect.maxY)
-        let left = CGPoint(x: rect.minX, y: rect.minY)
-        let right = CGPoint(x: rect.maxX, y: rect.minY)
-        let outerRadius = rect.width * 0.3
-        let tipRadius = rect.width * 0.2
+        let innerHalf = rect.width * innerWidthRatio / 2
+        let outerLeft = CGPoint(x: rect.minX, y: rect.minY)
+        let outerRight = CGPoint(x: rect.maxX, y: rect.minY)
+        let innerRight = CGPoint(x: rect.midX + innerHalf, y: rect.maxY)
+        let innerLeft = CGPoint(x: rect.midX - innerHalf, y: rect.maxY)
+        let outerRadius = rect.width * 0.26
+        let innerRadius = innerHalf * 0.92
         var path = Path()
         path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addArc(tangent1End: right, tangent2End: tip, radius: outerRadius)
-        path.addArc(tangent1End: tip, tangent2End: left, radius: tipRadius)
-        path.addArc(tangent1End: left, tangent2End: right, radius: outerRadius)
+        path.addArc(tangent1End: outerRight, tangent2End: innerRight, radius: outerRadius)
+        path.addArc(tangent1End: innerRight, tangent2End: innerLeft, radius: innerRadius)
+        path.addArc(tangent1End: innerLeft, tangent2End: outerLeft, radius: innerRadius)
+        path.addArc(tangent1End: outerLeft, tangent2End: outerRight, radius: outerRadius)
         path.closeSubpath()
         return path
     }
@@ -99,18 +107,21 @@ struct DailyFlowerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Kleinste Füllung, in die das Symbol noch passt.
-    private static let minimumScale = 0.34
+    private static let minimumScale = 0.38
 
     var body: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
-            let petalHeight = side * 0.355
-            let petalWidth = side * 0.4
-            let gap = side * 0.125
+            // Jedes Blatt füllt seinen Sektor bis auf einen schmalen Spalt.
+            let gap = side * 0.13
+            let petalHeight = side * 0.345
+            let halfAngle = Double.pi / Double(max(metrics.count, 1)) - 0.028
+            let petalWidth = 2 * (gap + petalHeight) * tan(halfAngle)
+            let innerRatio = gap / (gap + petalHeight)
             ZStack {
                 ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
                     let angle = Angle.degrees(Double(index) * 360 / Double(max(metrics.count, 1)))
-                    petal(metric, angle: angle, width: petalWidth, height: petalHeight)
+                    petal(metric, angle: angle, width: petalWidth, height: petalHeight, innerRatio: innerRatio)
                         .frame(width: petalWidth, height: petalHeight)
                         .offset(y: -(gap + petalHeight / 2))
                         .rotationEffect(angle)
@@ -125,16 +136,19 @@ struct DailyFlowerView: View {
         .accessibilityHidden(true)
     }
 
-    private func petal(_ metric: DailyMetric, angle: Angle, width: CGFloat, height: CGFloat) -> some View {
+    private func petal(
+        _ metric: DailyMetric, angle: Angle, width: CGFloat, height: CGFloat, innerRatio: CGFloat
+    ) -> some View {
+        let shape = PetalShape(innerWidthRatio: innerRatio)
         let isDimmed = selection != nil && selection != metric.kind
         let filled = metric.isAvailable && metric.progress > 0
         // Fläche ∝ Anteil: Seitenlänge mit der Wurzel skalieren.
         let scale = filled ? max(Self.minimumScale, metric.progress.squareRoot()) : Self.minimumScale
         return ZStack {
-            PetalShape()
+            shape
                 .stroke(metric.color.opacity(metric.isAvailable ? 0.9 : 0.4), lineWidth: 1.5)
             if filled {
-                PetalShape()
+                shape
                     .fill(metric.color)
                     .scaleEffect(scale, anchor: .bottom)
                     .animation(reduceMotion ? nil : .spring(duration: 0.6), value: scale)
@@ -143,10 +157,10 @@ struct DailyFlowerView: View {
                 .font(.system(size: height * 0.115, weight: .semibold))
                 .foregroundStyle(iconColor(for: metric, filled: filled))
                 .rotationEffect(-angle)
-                .position(x: width / 2, y: height * (1 - Self.minimumScale * 0.52))
+                .position(x: width / 2, y: height * (1 - Self.minimumScale * 0.56))
         }
         .opacity(isDimmed ? 0.35 : 1)
-        .contentShape(PetalShape())
+        .contentShape(shape)
     }
 
     private func iconColor(for metric: DailyMetric, filled: Bool) -> Color {
