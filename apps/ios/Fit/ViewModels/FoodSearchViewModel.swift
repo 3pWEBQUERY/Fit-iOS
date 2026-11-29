@@ -1,0 +1,161 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// Suche nach Lebensmitteln. Beim Tippen wird nur die eigene API (und der
+/// lokale Speicher) befragt. Open Food Facts erst nach ausdrücklichem Tipp
+/// auf «In Open Food Facts suchen» oder nach einem Barcode-Scan.
+@MainActor
+@Observable
+final class FoodSearchViewModel {
+    enum BarcodeOutcome: Equatable {
+        case found(UUID)
+        case notFound(String)
+        case failed(String)
+    }
+
+    var query = "" {
+        didSet { if query != oldValue { scheduleSearch() } }
+    }
+
+    private(set) var results: [FoodDTO] = []
+    private(set) var isSearching = false
+    /// `true`, wenn die Treffer nur aus dem lokalen Speicher stammen.
+    private(set) var isOfflineResult = false
+
+    private(set) var offResults: [OpenFoodFactsProduct] = []
+    private(set) var isSearchingOFF = false
+    private(set) var offMessage: String?
+    /// Suchbegriff, für den `offResults` gilt.
+    private(set) var offQuery: String?
+
+    private(set) var isResolvingBarcode = false
+
+    private var searchTask: Task<Void, Never>?
+    private let environment: AppEnvironment
+
+    init(environment: AppEnvironment) {
+        self.environment = environment
+    }
+
+    var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var canSearchOFF: Bool { trimmedQuery.count >= 2 && !isSearchingOFF }
+
+    // MARK: - Live-Suche (eigene Datenbank)
+
+    private func scheduleSearch() {
+        searchTask?.cancel()
+        offResults = []
+        offMessage = nil
+        offQuery = nil
+        let term = trimmedQuery
+        guard term.count >= 2 else {
+            results = []
+            isSearching = false
+            return
+        }
+        isSearching = true
+        searchTask = Task { [weak self] in
+            // Entprellen: erst suchen, wenn kurz nicht getippt wurde.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.runSearch(term)
+        }
+    }
+
+    private func runSearch(_ term: String) async {
+        let local = localMatches(term)
+        do {
+            let remote = try await environment.api.searchFoods(term)
+            guard !Task.isCancelled, term == trimmedQuery else { return }
+            // Eigene, noch nicht synchronisierte Lebensmittel ergänzen.
+            let remoteIDs = Set(remote.map(\.id))
+            results = local.filter { !remoteIDs.contains($0.id) && $0.owned == true } + remote
+            isOfflineResult = false
+        } catch {
+            guard !Task.isCancelled, term == trimmedQuery else { return }
+            results = local
+            isOfflineResult = true
+        }
+        isSearching = false
+    }
+
+    private func localMatches(_ term: String) -> [FoodDTO] {
+        let descriptor = FetchDescriptor<FoodRecord>(
+            predicate: #Predicate { $0.name.localizedStandardContains(term) || ($0.brand ?? "").localizedStandardContains(term) },
+            sortBy: [SortDescriptor(\.name)]
+        )
+        return ((try? environment.store.context.fetch(descriptor)) ?? []).prefix(25).map(\.dto)
+    }
+
+    // MARK: - Open Food Facts (nur auf ausdrücklichen Wunsch)
+
+    func searchOpenFoodFacts() async {
+        let term = trimmedQuery
+        guard term.count >= 2 else { return }
+        isSearchingOFF = true
+        offMessage = nil
+        defer { isSearchingOFF = false }
+        do {
+            let products = try await environment.openFoodFacts.search(term)
+            offResults = products
+            offQuery = term
+            if products.isEmpty {
+                offMessage = "Open Food Facts kennt dazu kein Produkt."
+            }
+        } catch let error as OpenFoodFactsError {
+            switch error {
+            case .rateLimited(let retryAfter):
+                offMessage = "Zu viele Suchanfragen. Bitte warte \(Int(retryAfter)) Sekunden."
+            default:
+                offMessage = "Open Food Facts ist gerade nicht erreichbar. Versuche es später noch einmal."
+            }
+        } catch {
+            offMessage = "Keine Verbindung. Open Food Facts braucht Internet."
+        }
+    }
+
+    /// Speichert ein gewähltes OFF-Produkt als Lebensmittel mit Quelle OFF.
+    func adopt(_ product: OpenFoodFactsProduct) -> FoodRecord {
+        let record = environment.store.cacheFood(product.makeFood())
+        environment.store.markChanged(.food, id: record.id)
+        environment.sync.localDataChanged()
+        return record
+    }
+
+    /// Übernimmt einen Treffer der eigenen Suche in den lokalen Speicher.
+    func adopt(_ food: FoodDTO) -> FoodRecord {
+        let record = environment.store.cacheFood(food)
+        environment.store.save()
+        return record
+    }
+
+    // MARK: - Barcode: zuerst eigene API, dann Open Food Facts
+
+    func resolveBarcode(_ raw: String) async -> BarcodeOutcome {
+        guard let barcode = Identifiers.normalizeBarcode(raw) else {
+            return .failed("Das ist kein gültiger Barcode.")
+        }
+        isResolvingBarcode = true
+        defer { isResolvingBarcode = false }
+
+        // Lokal bekannt (auch offline nutzbar)?
+        let descriptor = FetchDescriptor<FoodRecord>(predicate: #Predicate { $0.barcode == barcode })
+        if let local = (try? environment.store.context.fetch(descriptor))?.first {
+            return .found(local.id)
+        }
+        do {
+            if let known = try await environment.api.food(barcode: barcode) {
+                return .found(adopt(known).id)
+            }
+            if let product = try await environment.openFoodFacts.product(barcode: barcode) {
+                return .found(adopt(product).id)
+            }
+            return .notFound(barcode)
+        } catch is URLError {
+            return .failed("Keine Verbindung. Die Barcode-Suche braucht Internet.")
+        } catch {
+            return .failed("Die Barcode-Suche ist fehlgeschlagen. Versuche es noch einmal.")
+        }
+    }
+}

@@ -9,13 +9,13 @@ import FoundationNetworking
 #endif
 
 /// Synchronisation gegen eine Server-Attrappe mit den Regeln des Backends.
+@MainActor
 final class SyncEngineTests: XCTestCase {
     private var store: InMemoryStore!
     private var server: FakeServer!
     private var engine: SyncEngine!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
         store = InMemoryStore()
         server = FakeServer()
         engine = SyncEngine(store: store, transport: server)

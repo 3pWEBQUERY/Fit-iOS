@@ -1,0 +1,7 @@
+#include "Shared.xcconfig"
+
+// Basis-URL der API für Debug-Builds. Vorgesehen ist das Environment «staging».
+// Solange es in Railway nicht existiert, zeigt Debug auf «production»; sobald
+// staging eine Domain hat, gehört sie hierher.
+// «$()» verhindert, dass xcconfig «//» als Kommentar liest.
+FIT_API_BASE_URL = https:/$()/web-production-44fc6f77.up.railway.app

@@ -17,6 +17,8 @@ struct PendingOperation: Identifiable, Equatable, Sendable {
 
 /// Lokaler Speicher aus Sicht der Synchronisation. Die App implementiert das
 /// Protokoll mit SwiftData, die Tests mit einem Speicher im Arbeitsspeicher.
+/// Alles läuft auf dem Main Actor, weil der SwiftData-Kontext der App dort lebt.
+@MainActor
 protocol SyncLocalStore: AnyObject {
     /// Ausstehende Änderungen, älteste zuerst.
     func pendingOperations(limit: Int) throws -> [PendingOperation]
@@ -63,6 +65,7 @@ struct SyncReport: Equatable, Sendable {
 ///   entfernt.
 /// - Abgelehnte Änderungen werden verworfen; danach holt ein vollständiger
 ///   Pull den Serverstand zurück.
+@MainActor
 final class SyncEngine {
     static let pushBatchSize = 200
     static let pullPageSize = 500
