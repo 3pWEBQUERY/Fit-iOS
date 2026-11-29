@@ -23,22 +23,41 @@ final class KeychainStore: @unchecked Sendable {
         ]
     }
 
-    var token: String? {
+    enum Lookup: Equatable {
+        case token(String)
+        /// Es ist sicher kein Token abgelegt.
+        case missing
+        /// Der Schlüsselbund ist gerade nicht lesbar (z. B. Gerät noch gesperrt).
+        case unavailable
+    }
+
+    /// Liest das Token. Nur eindeutige Ergebnisse werden zwischengespeichert,
+    /// damit ein vorübergehend gesperrter Schlüsselbund nicht wie «kein Konto» aussieht.
+    func lookup() -> Lookup {
         lock.lock()
         defer { lock.unlock() }
-        if loaded { return cached }
+        if loaded { return cached.map(Lookup.token) ?? .missing }
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess, let data = item as? Data {
-            cached = String(data: data, encoding: .utf8)
-        } else {
-            cached = nil
+        if status == errSecSuccess, let data = item as? Data, let value = String(data: data, encoding: .utf8), !value.isEmpty {
+            cached = value
+            loaded = true
+            return .token(value)
         }
-        loaded = true
-        return cached
+        if status == errSecItemNotFound {
+            cached = nil
+            loaded = true
+            return .missing
+        }
+        return .unavailable
+    }
+
+    var token: String? {
+        if case .token(let value) = lookup() { return value }
+        return nil
     }
 
     @discardableResult

@@ -404,6 +404,13 @@ enum FitSchema {
 
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(models)
+        // Beim ersten Start fehlt der Ordner noch; SwiftData legt ihn sonst erst
+        // nach einigen Fehlversuchen an.
+        if !inMemory {
+            try? FileManager.default.createDirectory(
+                at: URL.applicationSupportDirectory, withIntermediateDirectories: true
+            )
+        }
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
         return try ModelContainer(for: schema, configurations: [configuration])
     }

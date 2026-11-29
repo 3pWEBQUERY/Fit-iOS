@@ -307,11 +307,15 @@ final class LocalStore: SyncLocalStore {
             } else {
                 context.insert(WorkoutExerciseRecord(dto: dto))
             }
+            // Sätze, die vor ihrer Übung eintrafen, erhalten jetzt das richtige Workout.
+            for set in sets(workoutExerciseID: dto.id) where set.workoutID != dto.workoutId {
+                set.workoutID = dto.workoutId
+            }
         case .exerciseSet(let dto):
             if let existing = exerciseSet(id: dto.id) {
                 existing.apply(dto)
             } else {
-                // Die Workout-ID folgt aus der Übung; fehlt sie noch, setzt sie der nächste Abgleich.
+                // Die Workout-ID folgt aus der Übung; trifft die Übung später ein, setzt sie sie nach.
                 let workoutID = workoutExercise(id: dto.workoutExerciseId)?.workoutID ?? dto.workoutExerciseId
                 let created = ExerciseSetRecord(
                     id: dto.id, workoutExerciseID: dto.workoutExerciseId, workoutID: workoutID, position: dto.position

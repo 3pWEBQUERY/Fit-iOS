@@ -61,7 +61,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build test > xcodebuild.log 2>&1 || status=$?
           # Kompakte Zusammenfassung: Fehler, Testergebnis, Abschlusszeile.
-          grep -E "error:|\*\* (BUILD|TEST) |Executed [0-9]+ tests|: failed|Testing failed" xcodebuild.log | sort -u | head -300 || true
+          grep -E "error:|warning:|\*\* (BUILD|TEST) |Executed [0-9]+ tests|: failed|Testing failed" xcodebuild.log | grep -v "CoreData: " | sort -u | head -300 || true
           exit ${status:-0}
 
       - name: Vollständiges Protokoll

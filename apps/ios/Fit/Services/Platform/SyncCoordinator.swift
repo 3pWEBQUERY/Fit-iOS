@@ -20,6 +20,9 @@ final class SyncCoordinator {
     private(set) var pendingChanges = 0
     /// Das Konto wurde vom Betreiber gesperrt; die App arbeitet nur noch lokal.
     private(set) var accountBlocked = false
+    /// Das bisherige Konto ist nicht mehr erreichbar (gelöscht, abgemeldet oder
+    /// an ein anderes Gerät gebunden); seine Daten wurden vom Gerät entfernt.
+    private(set) var accountEndedNotice = false
 
     private let store: LocalStore
     private let api: APIClient
@@ -68,7 +71,10 @@ final class SyncCoordinator {
         repeat {
             runAgain = false
             do {
-                try await ensureRegistered()
+                guard try await ensureRegistered() else {
+                    status = .idle
+                    continue
+                }
                 await uploadPendingImages()
                 try await engine.sync()
                 let now = Date()
@@ -78,14 +84,11 @@ final class SyncCoordinator {
                 accountBlocked = store.profile().isBlocked
                 status = .idle
             } catch let error as APIError where error.isUnauthorized {
-                // Das Token gilt nicht mehr (z. B. Geräte abgemeldet). Die App
-                // legt ein neues Konto an und lädt die lokalen Daten dorthin.
-                keychain.setToken(nil)
-                store.profile().isRegistered = false
-                store.syncState().cursor = "0"
-                store.enqueueEverything()
-                store.save()
-                runAgain = true
+                // Das Token gilt nicht mehr: Das Konto wurde gelöscht oder die
+                // Sitzung beendet. Löschungen gewinnen, deshalb verschwinden auch
+                // die lokalen Daten; nichts davon wird in ein neues Konto geladen.
+                dropLocalAccount()
+                status = .idle
             } catch let error as APIError where error.isBlocked {
                 accountBlocked = true
                 store.profile().isBlocked = true
@@ -101,17 +104,47 @@ final class SyncCoordinator {
         } while runAgain
     }
 
-    /// Legt beim ersten Abgleich das anonyme Gerätekonto an.
-    private func ensureRegistered() async throws {
-        if let token = keychain.token, !token.isEmpty { return }
+    /// Stellt sicher, dass ein Gerätekonto existiert. Liefert `false`, wenn
+    /// (noch) nichts abzugleichen ist.
+    private func ensureRegistered() async throws -> Bool {
+        switch keychain.lookup() {
+        case .token: return true
+        // Schlüsselbund gerade nicht lesbar: später erneut versuchen, nichts anfassen.
+        case .unavailable: return false
+        case .missing: break
+        }
+        let profile = store.profile()
+        if profile.isRegistered {
+            // Daten eines Kontos ohne Token, etwa aus einem Geräte-Backup: Das
+            // Token bleibt auf dem alten Gerät, das Konto ist hier nicht nutzbar.
+            dropLocalAccount()
+            return false
+        }
+        // Vor der Einwilligung im Onboarding entsteht kein Konto auf dem Server.
+        guard profile.onboardingCompletedAt != nil else { return false }
         let registration = try await api.registerDevice()
         keychain.setToken(registration.token)
-        let profile = store.profile()
         profile.id = registration.profile.id
         profile.isRegistered = true
         // Lokal erfasste Profilangaben gehen an das neue Konto.
         store.markChanged(.profile, id: profile.id)
         store.save()
+        return true
+    }
+
+    /// Entfernt Token und alle persönlichen Daten des bisherigen Kontos vom Gerät.
+    private func dropLocalAccount() {
+        scheduled?.cancel()
+        keychain.setToken(nil)
+        images.removeEverything()
+        store.wipePersonalData()
+        lastSyncAt = nil
+        accountBlocked = false
+        accountEndedNotice = true
+    }
+
+    func acknowledgeAccountEnded() {
+        accountEndedNotice = false
     }
 
     /// Übernimmt nach «Mit Apple anmelden» ein wiederhergestelltes Konto: Die

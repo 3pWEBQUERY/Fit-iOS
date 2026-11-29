@@ -24,6 +24,19 @@ struct RootView: View {
                 Task { await environment.becameActive() }
             }
         }
+        .alert(
+            "Konto nicht mehr verfügbar",
+            isPresented: Binding(
+                get: { environment.sync.accountEndedNotice },
+                set: { shown in
+                    if !shown { environment.sync.acknowledgeAccountEnded() }
+                }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Dein bisheriges Konto wurde gelöscht oder ist auf diesem Gerät nicht mehr angemeldet. Die Daten auf diesem Gerät wurden entfernt. Hast du dein Konto mit deiner Apple-ID gesichert, kannst du es nach dem Einrichten im Profil wiederherstellen.")
+        }
     }
 }
 
