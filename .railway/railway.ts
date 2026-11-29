@@ -36,7 +36,10 @@ const PRODUCTION_DOMAINS: string[] = [];
 export default defineRailway((ctx) => {
   const production = ctx.environment === "production";
 
-  const db = postgres("postgres", { region: SERVICE_REGION });
+  // Volume-Backups (täglich und wöchentlich) sind am Volume-Mount des Dienstes
+  // «Postgres» aktiviert. Der Datenbank-Helper kennt dafür kein Feld; die
+  // Einstellung lebt in Railway und wird von `config apply` nicht angetastet.
+  const db = postgres("Postgres", { region: SERVICE_REGION });
   const media = bucket("media", { region: BUCKET_REGION });
 
   const web = service("web", {
