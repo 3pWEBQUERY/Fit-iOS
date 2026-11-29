@@ -362,6 +362,28 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertTrue(store.achievements().contains { $0.key == "water_goal_first" && $0.celebrated })
     }
 
+    func testAchievementRemovedByTheServerIsNotUnlockedAgain() throws {
+        completeOnboarding()
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 2000))
+        store.save()
+        environment.achievements.evaluate(celebrate: false)
+        let record = try XCTUnwrap(store.achievements().first { $0.key == "water_goal_first" })
+
+        // Die Moderation entfernt den Erfolg: Die Zeile bleibt als Merker.
+        try store.deleteFromServer(entity: .achievement, id: record.id)
+        try store.commit()
+        environment.achievements.evaluate()
+
+        XCTAssertEqual(store.achievements().filter { $0.key == "water_goal_first" }.map(\.id), [record.id])
+        XCTAssertTrue(record.revoked)
+        XCTAssertNil(environment.achievements.current)
+        // Stellt der Server ihn wieder her, zählt er wieder.
+        try store.upsertFromServer(.achievement(
+            AchievementDTO(id: record.id, deletedAt: nil, rev: "9", key: "water_goal_first", unlockedAt: record.unlockedAt)
+        ))
+        XCTAssertFalse(record.revoked)
+    }
+
     func testAchievementViewsRender() async throws {
         completeOnboarding()
         store.unlockAchievement(key: "water_goal_first", celebrated: true)
@@ -450,7 +472,7 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertEqual(stories.groups.map(\.title), ["Lena & Mia", "Mia"])
         XCTAssertEqual(stories.groups.first?.duel?.leader?.user.displayName, "Lena")
         let request = try XCTUnwrap(transport.requests.last { $0.url?.path == "/api/v1/stories" })
-        XCTAssertEqual(request.url?.query, "scope=everyone")
+        XCTAssertEqual(request.url?.query, "scope=everyone&today=\(Day.today().value)")
         stories.markSeen(stories.groups[1], environment: environment)
         XCTAssertTrue(stories.groups[1].seen)
         try await waitUntil { self.transport.requests.contains { $0.url?.path == "/api/v1/stories/seen" } }

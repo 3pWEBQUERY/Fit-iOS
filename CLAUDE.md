@@ -79,6 +79,15 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Beide Sitzungsarten liegen in `Session`; gespeichert wird nur der SHA-256-Hash des Tokens.
 - Rate-Limits liegen in Postgres (`RateLimit`), damit sie über Neustarts und Replikate hinweg gelten.
 
+### Community: Folgen, Stories, Erfolge, Wettkämpfe, Push
+
+- Folgen (`Follow`, `src/lib/social.ts`): `PUT/DELETE /users/{id}/follow`, Profil `/users/{id}`, Suche `/users/search` (nach Anzeigename), `/me/following`, `/me/followers`. Blockieren beendet gegenseitiges Folgen und offene Herausforderungen.
+- Stories sind kein eigenes Modell, sondern eine Sicht auf sichtbare Beiträge der letzten 24 Stunden (`src/lib/stories.ts`): eine Gruppe pro Konto, Beiträge mit `duelId` gemeinsam für beide Teilnehmenden (zwei Profilbilder). `User.storyScope` (`FOLLOWING`/`EVERYONE`) bestimmt den Umfang, `StoryView` merkt «gesehen».
+- Erfolge: Die App erkennt sie aus ihren Daten (`AchievementCatalog`, `AchievementEvaluator` im Kern) und synchronisiert sie als Entität `achievement` (ein Erfolg pro Konto und Schlüssel; derselbe Schlüssel unter anderer ID erhält `deleted`). Löscht der Admin einen Erfolg, behält die App die Zeile als Merker (`AchievementRecord.revoked`), damit er nicht sofort neu entsteht. Neue Erfolge brauchen keinen Server-Release: Unbekannte Schlüssel werden gespeichert und in älteren Apps übergangen.
+- Wettkämpfe zu zweit (`Duel`, `src/lib/duels.ts`): einladen, annehmen, ablehnen, zurückziehen. Der Stand wird wie bei Challenges serverseitig aus synchronisierten Daten berechnet; «beendet» ergibt sich aus Status und Enddatum. `today` kommt von der App und darf höchstens einen Tag vom Serverdatum abweichen.
+- Push (`src/lib/push/*`): Die App meldet ihr Gerätetoken über `PUT /push/device` (`sandbox`/`production`). Versand direkt an APNs über HTTP/2 mit Provider-Token (`APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, Topic = `APPLE_BUNDLE_ID`), ohne Drittanbieter; ohne diese Variablen wird nichts gesendet. Mitteilungen: neuer Beitrag (an Follower bzw. Konten mit `pushScope = EVERYONE`), Herausforderung, angenommener Wettkampf, neuer Follower. Der Versand läuft nach der Antwort im Prozess, ohne Warteschlange.
+- Profilbild: `User.avatarId` im Profil-Sync, Upload-Zweck `avatar`.
+
 ### Bilder
 
 - Der Bucket ist privat. Upload: `POST /uploads/presign` → presigned PUT (Content-Type und Content-Length signiert, nur JPEG/PNG/WebP/HEIC, max. 10 MB) → Client lädt direkt hoch → `POST /uploads/confirm` prüft Grösse und Dateisignatur und setzt `Media.status = READY`.
@@ -115,8 +124,11 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Fotos werden zuerst lokal abgelegt (`pendingImageFile`) und beim nächsten Abgleich über presign → PUT → confirm hochgeladen.
 - Open Food Facts wird nie beim Tippen abgefragt, nur nach «In Open Food Facts suchen» (höchstens 10 Suchen pro Minute) und beim Barcode-Scan. Die Volltextsuche (`search.openfoodfacts.org`) liefert oft keine Nährwerte und Marken nur als Schlagwort («xx:k-classic»); `OpenFoodFactsService.search` ergänzt deshalb jeden Treffer über `/api/v2/product/{barcode}` (10 Treffer pro Suche, höchstens 90 Produktabfragen pro Minute). `/api/v2/search` und `cgi/search.pl` antworteten beim Bau wiederholt mit 503 und werden nicht benutzt. Gespeicherte OFF-Snapshots ohne Nährwerte oder mit Schlagwort-Marke frischt die App beim Antippen auf (`FoodSearchViewModel.adoptRefreshing`). Übernommene Treffer gehen als OFF-Snapshot über die Outbox (Entität `food`) an den Server.
 - HealthKit-Werte bleiben im Speicher von `HealthKitService` und werden weder in SwiftData noch an den Server geschrieben. Ausnahme: Ein in der App erfasstes Gewicht wird auf Wunsch nach Health geschrieben.
+- «Heute» zeigt oben die Story-Leiste (`StoryRail`, `Fit/Views/Social`) und die Tagesgrafik (`DailyFlowerCard`: sieben Blütenblätter für Kalorien, Protein, Wasser, Schritte, Training, Aktivkalorien, Schlaf; Werte aus `DailyMetrics`). Schritte, Aktivkalorien und Schlaf kommen nur aus Apple Health und bleiben auf dem Gerät.
+- Erfolge prüft `AchievementCenter` nach jeder lokalen Änderung (`SyncCoordinator.onLocalChange`); gefeiert wird mit `CelebrationOverlay` (Konfetti, Plakette, Teilen). Nach einem Abgleich (`onSynced`) wird still freigeschaltet.
+- Mitteilungen: `PushService` fragt erst beim ersten Folgen oder beim Umstellen im Profil nach der Erlaubnis, nie beim Start. `PushAppDelegate` reicht das Gerätetoken weiter. Das Entitlement `aps-environment` steht auf `development`; Xcode setzt es beim Archivieren für TestFlight und App Store auf `production`.
 - `content/exercises.json` und `content/guides.json` sind als Ressourcen eingebunden und füllen die Bibliothek beim ersten Start; danach gewinnt der Stand vom Server.
-- Farben kommen aus `Assets.xcassets` (`AccentColor`, `MacroProtein`, `MacroCarbs`, `MacroFat`, `Water`), jeweils hell und dunkel.
+- Farben kommen aus `Assets.xcassets` (`AccentColor`, `MacroProtein`, `MacroCarbs`, `MacroFat`, `Water`, `Petal…` für die Tagesgrafik), jeweils hell und dunkel.
 
 ### Railway
 
@@ -127,7 +139,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Watch-Patterns am Dienst `web`: Nur Änderungen unter `apps/web/**`, `content/**` und an den pnpm-Dateien lösen ein Deployment aus.
 - Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
 - Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.
-- Der Pre-Deploy-Schritt räumt zusätzlich verwaiste Uploads und Sitzungen auf, die seit über 30 Tagen abgelaufen oder widerrufen sind.
+- Der Pre-Deploy-Schritt räumt zusätzlich verwaiste Uploads, Sitzungen, die seit über 30 Tagen abgelaufen oder widerrufen sind, und «gesehen»-Einträge alter Stories auf.
 
 ## Konventionen
 

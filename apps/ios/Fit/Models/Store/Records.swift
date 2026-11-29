@@ -405,6 +405,10 @@ final class AchievementRecord {
     var unlockedAt: Date
     /// Nur lokal: Die Feier wurde auf diesem Gerät schon gezeigt.
     var celebrated: Bool
+    /// Nur lokal: Der Server hat den Erfolg entfernt (Moderation). Die Zeile
+    /// bleibt als Merker, damit die App ihn nicht sofort wieder freischaltet;
+    /// angezeigt wird sie nicht.
+    var revoked: Bool = false
 
     init(id: UUID = UUID(), key: String, unlockedAt: Date = Date(), celebrated: Bool = false) {
         self.id = id

@@ -332,7 +332,9 @@ struct AchievementsView: View {
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 14)]
 
     var body: some View {
-        let unlocked = Dictionary(records.map { ($0.key, $0.unlockedAt) }, uniquingKeysWith: { first, _ in first })
+        let unlocked = Dictionary(
+            records.filter { !$0.revoked }.map { ($0.key, $0.unlockedAt) }, uniquingKeysWith: { first, _ in first }
+        )
         ScrollView {
             LazyVGrid(columns: columns, spacing: 22) {
                 ForEach(AchievementCatalog.all) { definition in

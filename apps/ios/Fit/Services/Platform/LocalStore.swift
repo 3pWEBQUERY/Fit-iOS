@@ -160,6 +160,7 @@ final class LocalStore: SyncLocalStore {
         return try? context.fetch(descriptor).first
     }
 
+    /// Alle Zeilen, auch vom Server entfernte (`revoked`).
     func achievements() -> [AchievementRecord] {
         (try? context.fetch(FetchDescriptor<AchievementRecord>(sortBy: [SortDescriptor(\.unlockedAt)]))) ?? []
     }
@@ -271,7 +272,7 @@ final class LocalStore: SyncLocalStore {
             markChanged(.workoutExercise, id: item.id)
         }
         for item in (try? context.fetch(FetchDescriptor<ExerciseSetRecord>())) ?? [] { markChanged(.exerciseSet, id: item.id) }
-        for item in achievements() { markChanged(.achievement, id: item.id) }
+        for item in achievements() where !item.revoked { markChanged(.achievement, id: item.id) }
     }
 
     /// Entfernt alle persönlichen Daten vom Gerät (Kontolöschung, Wiederherstellung).
@@ -405,6 +406,7 @@ final class LocalStore: SyncLocalStore {
             if let existing = achievement(id: dto.id) {
                 existing.key = dto.key
                 existing.unlockedAt = dto.unlockedAt
+                existing.revoked = false
             } else {
                 context.insert(AchievementRecord(id: dto.id, key: dto.key, unlockedAt: dto.unlockedAt, celebrated: true))
             }
@@ -427,7 +429,10 @@ final class LocalStore: SyncLocalStore {
         case .workout: remove(workout(id: id))
         case .workoutExercise: remove(workoutExercise(id: id))
         case .exerciseSet: remove(exerciseSet(id: id))
-        case .achievement: remove(achievement(id: id))
+        case .achievement:
+            // Löschungen gewinnen: Die Zeile bleibt als Merker, sonst würde der
+            // Erfolg beim nächsten Prüfen unter neuer ID wieder entstehen.
+            achievement(id: id)?.revoked = true
         }
     }
 

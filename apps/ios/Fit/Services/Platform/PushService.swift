@@ -22,7 +22,8 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         Self.onToken?(token)
     }
 
-    func userNotificationCenter(
+    // iOS ruft das nicht zwingend auf dem Hauptthread auf.
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound]

@@ -29,7 +29,9 @@ final class StoriesViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            groups = try await environment.api.stories(scope: environment.store.profile().storyScope).groups
+            groups = try await environment.api.stories(
+                scope: environment.store.profile().storyScope, today: Day.today()
+            ).groups
             errorMessage = nil
         } catch {
             // Die Leiste bleibt bei einem Fehler einfach leer; die Meldung steht bereit.

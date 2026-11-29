@@ -105,7 +105,7 @@ struct ProfileView: View {
                 AchievementsView()
             } label: {
                 LabeledContent {
-                    Text("\(Set(achievementRecords.map(\.key)).count) von \(AchievementCatalog.all.count)")
+                    Text("\(Set(achievementRecords.filter { !$0.revoked }.map(\.key)).count) von \(AchievementCatalog.all.count)")
                 } label: {
                     Label("Erfolge", systemImage: "rosette")
                 }

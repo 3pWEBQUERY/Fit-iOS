@@ -332,8 +332,10 @@ final class APIClient: @unchecked Sendable {
     // MARK: - Stories
 
     /// Stories der letzten 24 Stunden. Ohne `scope` gilt die Einstellung im Profil.
-    func stories(scope: StoryScope? = nil) async throws -> StoriesResponse {
-        let query = scope.map { [URLQueryItem(name: "scope", value: $0.queryValue)] } ?? []
+    /// - Parameter today: Kalendertag der App, für den Stand von Wettkämpfen in den Stories.
+    func stories(scope: StoryScope? = nil, today: Day? = nil) async throws -> StoriesResponse {
+        var query = scope.map { [URLQueryItem(name: "scope", value: $0.queryValue)] } ?? []
+        if let today { query.append(URLQueryItem(name: "today", value: today.value)) }
         return try await send("GET", "api/v1/stories", query: query)
     }
 
