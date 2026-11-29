@@ -16,6 +16,7 @@ async function main() {
   const { configureBucketCors } = await import("../src/lib/storage");
   const { cleanupOrphanMedia } = await import("../src/lib/media");
   const { SITE_SETTING_KEYS } = await import("../src/lib/site-settings-keys");
+  const { purgeStaleSessions } = await import("../src/lib/auth/session");
 
   try {
     const config = env();
@@ -73,6 +74,10 @@ async function main() {
         console.error("Pre-Deploy: Aufräumen verwaister Uploads fehlgeschlagen.", error);
       }
     }
+
+    // 6. Längst abgelaufene oder widerrufene Sitzungen entfernen.
+    const purged = await purgeStaleSessions();
+    if (purged > 0) console.log(`Pre-Deploy: ${purged} alte Sitzungen entfernt.`);
   } finally {
     await disconnectDb();
   }

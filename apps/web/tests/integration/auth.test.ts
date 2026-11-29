@@ -28,7 +28,13 @@ import { GET as getMe } from "@/app/api/v1/me/route";
 import { verifyAppleIdentityToken, AppleTokenError } from "@/lib/auth/apple";
 import { authenticateAdmin, LOGIN_MAX_PER_ACCOUNT } from "@/lib/auth/admin-login";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { createSession, findValidSession, revokeSession } from "@/lib/auth/session";
+import {
+  createSession,
+  findValidSession,
+  purgeStaleSessions,
+  revokeSession,
+  STALE_SESSION_DAYS,
+} from "@/lib/auth/session";
 import { hashToken } from "@/lib/auth/tokens";
 import { db, disconnectDb } from "@/lib/db";
 
@@ -110,6 +116,33 @@ describe("Gerätekonto", () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     expect(await findValidSession(token, "DEVICE")).toBeNull();
+  });
+
+  it("räumt nur längst abgelaufene und widerrufene Sitzungen auf", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const active = await signUp();
+    const recentlyExpired = await signUp();
+    const longExpired = await signUp();
+    const longRevoked = await signUp();
+    await db.session.updateMany({
+      where: { userId: recentlyExpired.userId },
+      data: { expiresAt: new Date(Date.now() - 5 * day) },
+    });
+    await db.session.updateMany({
+      where: { userId: longExpired.userId },
+      data: { expiresAt: new Date(Date.now() - (STALE_SESSION_DAYS + 1) * day) },
+    });
+    await db.session.updateMany({
+      where: { userId: longRevoked.userId },
+      data: { revokedAt: new Date(Date.now() - (STALE_SESSION_DAYS + 1) * day) },
+    });
+
+    expect(await purgeStaleSessions()).toBe(2);
+    expect(await db.session.count({ where: { userId: active.userId } })).toBe(1);
+    expect(await db.session.count({ where: { userId: recentlyExpired.userId } })).toBe(1);
+    expect(await db.session.count({ where: { userId: longExpired.userId } })).toBe(0);
+    expect(await db.session.count({ where: { userId: longRevoked.userId } })).toBe(0);
+    expect(await findValidSession(active.token, "DEVICE")).not.toBeNull();
   });
 
   it("trennt App- und Admin-Sitzungen", async () => {

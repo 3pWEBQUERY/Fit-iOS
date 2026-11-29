@@ -7,7 +7,7 @@ Monorepo mit zwei Teilen und einem gemeinsamen Backend:
 - `content/` – Übungsbibliothek und Guides als JSON. Quelle für den Erstimport ins Backend **und** für den Offline-Start der iOS-App.
 - `.railway/railway.ts` – Infrastruktur (Railway IaC).
 
-«Fit» ist ein Arbeitsname. Umbenennen: `apps/web/src/lib/brand.ts` und `apps/ios/project.yml`.
+«Fit» ist ein Arbeitsname. Umbenennen: `apps/web/src/lib/brand.ts`, `apps/ios/Config/Shared.xcconfig` (Anzeigename) und `apps/ios/project.yml` (Bundle-ID).
 
 ## Grundsätze
 
@@ -35,6 +35,7 @@ Alle Befehle aus dem Repository-Root, sofern nicht anders angegeben.
 | Beispieldaten | `pnpm db:seed` |
 | Railway-Plan | `railway config plan` / `railway config apply` |
 | iOS-Projekt erzeugen | `cd apps/ios && xcodegen generate` |
+| iOS-Kern testen (ohne Xcode, auch Linux) | `cd apps/ios && swift test` |
 | iOS bauen und testen | `xcodebuild -project apps/ios/Fit.xcodeproj -scheme Fit -destination 'platform=iOS Simulator,name=iPhone 16' build test` |
 
 ### Lokale Datenbank
@@ -89,6 +90,22 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - `src/proxy.ts` leitet ohne Cookie nur optimistisch um. Die echte Prüfung ist `requireAdmin()` in jeder Seite und jeder Action.
 - Next.js 16 behält die vorherige Route kurz versteckt im DOM. Playwright-Tests warten deshalb auf sichtbare Inhalte und nach `goto` auf `networkidle`, bevor sie mit Client-Komponenten interagieren.
 
+### iOS-App
+
+- Das Xcode-Projekt entsteht aus `apps/ios/project.yml` (XcodeGen) und ist nicht eingecheckt. Verlangt Xcode 16 oder neuer; Sprachmodus Swift 5.
+- Konfiguration über `Config/*.xcconfig` → `Info.plist` → `AppConfig`: `FIT_API_BASE_URL` (Debug = staging, Release = production), `FIT_CONTACT_EMAIL` (auch im User-Agent für Open Food Facts), `FIT_PRIVACY_VERSION` (muss zu `PRIVACY_VERSION` in `brand.ts` passen). Persönliches wie `DEVELOPMENT_TEAM` gehört in `Config/Local.xcconfig` (nicht eingecheckt).
+- Zwei Schichten:
+  - Kern ohne Apple-UI-Frameworks: `Fit/Models/Domain`, `Fit/Models/Sync`, `Fit/Services/Core` (Nährwerte, Kalorienziel, `Day`, UUIDv5, `APIClient`, `SyncEngine`, `OpenFoodFactsService`, Auswertungen, Markdown). `apps/ios/Package.swift` baut genau diese Ordner als `FitCore`, damit `swift test` sie ohne Xcode prüft. Dateien dort importieren nur Foundation.
+  - Plattform: `Fit/Models/Store` (SwiftData), `Fit/Services/Platform` (LocalStore, SyncCoordinator, Keychain, HealthKit, Bilder), `Fit/ViewModels`, `Fit/Views`, `Fit/App`.
+- Tests liegen in `FitTests/Core` und laufen in beiden Welten (`#if canImport(Fit)`); Fixtures in `FitTests/Fixtures` sind aufgezeichnete Antworten von Open Food Facts.
+- Sync: Jede lokale Änderung ruft `store.markChanged(entity, id:)` bzw. `markDeleted` (Outbox) und danach `sync.localDataChanged()`. `SyncEngine` sendet die Outbox, holt dann alles ab dem Cursor und überschreibt lokale Zeilen nur, wenn für sie nichts mehr in der Outbox steht. Tombstones vom Server löschen lokal.
+- `SyncEngine`, `SyncLocalStore` und `LocalStore` sind `@MainActor`, weil sie den `mainContext` von SwiftData benutzen.
+- Fotos werden zuerst lokal abgelegt (`pendingImageFile`) und beim nächsten Abgleich über presign → PUT → confirm hochgeladen.
+- Open Food Facts wird nie beim Tippen abgefragt, nur nach «In Open Food Facts suchen» (höchstens 10 Suchen pro Minute) und beim Barcode-Scan. Übernommene Treffer gehen als OFF-Snapshot über die Outbox (Entität `food`) an den Server.
+- HealthKit-Werte bleiben im Speicher von `HealthKitService` und werden weder in SwiftData noch an den Server geschrieben. Ausnahme: Ein in der App erfasstes Gewicht wird auf Wunsch nach Health geschrieben.
+- `content/exercises.json` und `content/guides.json` sind als Ressourcen eingebunden und füllen die Bibliothek beim ersten Start; danach gewinnt der Stand vom Server.
+- Farben kommen aus `Assets.xcassets` (`AccentColor`, `MacroProtein`, `MacroCarbs`, `MacroFat`, `Water`), jeweils hell und dunkel.
+
 ### Railway
 
 - Ein Projekt `fit` mit den Environments `production` und `staging`, je ein Service `web`, Postgres und Bucket `media`. Region EU West (`europe-west4-drams3a`), Bucket-Region `ams`.
@@ -96,6 +113,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: erster Admin, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
 - Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
 - Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.
+- Der Pre-Deploy-Schritt räumt zusätzlich verwaiste Uploads und Sitzungen auf, die seit über 30 Tagen abgelaufen oder widerrufen sind.
 
 ## Konventionen
 

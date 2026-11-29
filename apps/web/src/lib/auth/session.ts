@@ -68,6 +68,21 @@ export async function revokeSession(sessionId: string): Promise<void> {
   });
 }
 
+/** So lange bleiben abgelaufene oder widerrufene Sitzungen noch nachvollziehbar. */
+export const STALE_SESSION_DAYS = 30;
+
+/**
+ * Entfernt Sitzungen, die seit über 30 Tagen abgelaufen oder widerrufen sind.
+ * Läuft im Pre-Deploy-Schritt, damit die Tabelle nicht unbegrenzt wächst.
+ */
+export async function purgeStaleSessions(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - STALE_SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const result = await db.session.deleteMany({
+    where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] },
+  });
+  return result.count;
+}
+
 export async function revokeAllSessions(owner: {
   userId?: string;
   adminUserId?: string;
