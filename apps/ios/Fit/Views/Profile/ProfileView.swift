@@ -9,6 +9,7 @@ struct ProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Query private var profiles: [ProfileRecord]
     @Query(sort: \WeightEntryRecord.day, order: .reverse) private var weights: [WeightEntryRecord]
+    @Query private var achievementRecords: [AchievementRecord]
 
     @State private var model = ProfileViewModel()
     @State private var healthEnabled = false
@@ -20,6 +21,7 @@ struct ProfileView: View {
             Form {
                 if let profile = profiles.first {
                     nameSection
+                    achievementsSection
                     goalsSection(profile)
                     healthSection(profile)
                     accountSection(profile)
@@ -93,6 +95,20 @@ struct ProfileView: View {
             Text("Anzeigename")
         } footer: {
             Text("Erscheint bei deinen Beiträgen und Kommentaren in der Community. Ohne Anzeigename kannst du nichts posten.")
+        }
+    }
+
+    private var achievementsSection: some View {
+        Section {
+            NavigationLink {
+                AchievementsView()
+            } label: {
+                LabeledContent {
+                    Text("\(Set(achievementRecords.map(\.key)).count) von \(AchievementCatalog.all.count)")
+                } label: {
+                    Label("Erfolge", systemImage: "rosette")
+                }
+            }
         }
     }
 

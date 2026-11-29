@@ -16,6 +16,7 @@ final class AppEnvironment {
     let health: HealthKitService
     let openFoodFacts: OpenFoodFactsService
     let community: CommunityRepository
+    let achievements: AchievementCenter
 
     /// - Parameter transport: Netzwerkzugriff; Tests setzen hier eine Attrappe ein.
     init(
@@ -41,6 +42,11 @@ final class AppEnvironment {
         self.health = HealthKitService()
         self.openFoodFacts = OpenFoodFactsService(transport: transport, userAgent: config.userAgent)
         self.community = APICommunityRepository(api: api)
+        let achievements = AchievementCenter(store: store)
+        self.achievements = achievements
+        // Nach jeder lokalen Änderung prüfen, ob ein Erfolg dazugekommen ist.
+        sync.onLocalChange = { [weak achievements] in achievements?.evaluate() }
+        sync.onSynced = { [weak achievements] in achievements?.evaluate(celebrate: false) }
     }
 
     /// Beim Start und bei jeder Rückkehr in den Vordergrund.

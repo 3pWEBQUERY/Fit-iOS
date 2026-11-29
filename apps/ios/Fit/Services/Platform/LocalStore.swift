@@ -152,6 +152,53 @@ final class LocalStore: SyncLocalStore {
         return created
     }
 
+    // MARK: - Erfolge
+
+    func achievement(id: UUID) -> AchievementRecord? {
+        var descriptor = FetchDescriptor<AchievementRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    func achievements() -> [AchievementRecord] {
+        (try? context.fetch(FetchDescriptor<AchievementRecord>(sortBy: [SortDescriptor(\.unlockedAt)]))) ?? []
+    }
+
+    /// Schaltet einen Erfolg frei, falls es ihn noch nicht gibt.
+    @discardableResult
+    func unlockAchievement(key: String, celebrated: Bool = false) -> AchievementRecord? {
+        guard !achievements().contains(where: { $0.key == key }) else { return nil }
+        let record = AchievementRecord(key: key, celebrated: celebrated)
+        context.insert(record)
+        markChanged(.achievement, id: record.id)
+        return record
+    }
+
+    /// Kennzahlen, aus denen sich die Erfolge ergeben.
+    func achievementInput(today: Day = Day.today()) -> AchievementInput {
+        var input = AchievementInput(today: today)
+        let current = profile()
+        input.calorieGoal = current.calorieGoalKcal
+        input.waterGoalMl = current.waterGoalMl ?? StatsCalculator.defaultWaterGoalMl
+        input.weightGoalKg = current.weightGoalKg
+        input.goal = current.goal
+        for entry in (try? context.fetch(FetchDescriptor<FoodEntryRecord>())) ?? [] {
+            if let day = Day(entry.day) { input.caloriesByDay[day, default: 0] += entry.kcal }
+        }
+        for entry in (try? context.fetch(FetchDescriptor<WaterEntryRecord>())) ?? [] {
+            if let day = Day(entry.day) { input.waterByDay[day, default: 0] += entry.amountMl }
+        }
+        let workouts = (try? context.fetch(FetchDescriptor<WorkoutRecord>())) ?? []
+        input.finishedWorkouts = workouts.filter(\.isFinished).count
+        for set in (try? context.fetch(FetchDescriptor<ExerciseSetRecord>())) ?? [] where set.completed {
+            input.totalVolumeKg += Double(set.reps ?? 0) * (set.weightKg ?? 0)
+        }
+        let weights = (try? context.fetch(FetchDescriptor<WeightEntryRecord>(sortBy: [SortDescriptor(\.day)]))) ?? []
+        input.weightEntryCount = weights.count
+        input.latestWeightKg = weights.last?.weightKg
+        return input
+    }
+
     // MARK: - Lebensmittelsuche auf dem Gerät
 
     /// Lokale Treffer für die Suche (Name oder Marke enthält den Begriff).
@@ -224,6 +271,7 @@ final class LocalStore: SyncLocalStore {
             markChanged(.workoutExercise, id: item.id)
         }
         for item in (try? context.fetch(FetchDescriptor<ExerciseSetRecord>())) ?? [] { markChanged(.exerciseSet, id: item.id) }
+        for item in achievements() { markChanged(.achievement, id: item.id) }
     }
 
     /// Entfernt alle persönlichen Daten vom Gerät (Kontolöschung, Wiederherstellung).
@@ -240,6 +288,7 @@ final class LocalStore: SyncLocalStore {
             try deleteAll(WorkoutRecord.self)
             try deleteAll(WorkoutExerciseRecord.self)
             try deleteAll(ExerciseSetRecord.self)
+            try deleteAll(AchievementRecord.self)
             try deleteAll(OutboxItem.self)
             syncState().cursor = "0"
             syncState().lastSyncAt = nil
@@ -284,6 +333,7 @@ final class LocalStore: SyncLocalStore {
         case .workout: return workout(id: id).map { .workout($0.dto) }
         case .workoutExercise: return workoutExercise(id: id).map { .workoutExercise($0.dto) }
         case .exerciseSet: return exerciseSet(id: id).map { .exerciseSet($0.dto) }
+        case .achievement: return achievement(id: id).map { .achievement($0.dto) }
         }
     }
 
@@ -346,6 +396,18 @@ final class LocalStore: SyncLocalStore {
                 created.apply(dto)
                 context.insert(created)
             }
+        case .achievement(let dto):
+            // Pro Konto gibt es jeden Erfolg einmal: Eine lokale Zeile mit demselben
+            // Schlüssel weicht der Zeile vom Server. Gefeiert wird sie nicht erneut.
+            for duplicate in achievements() where duplicate.key == dto.key && duplicate.id != dto.id {
+                context.delete(duplicate)
+            }
+            if let existing = achievement(id: dto.id) {
+                existing.key = dto.key
+                existing.unlockedAt = dto.unlockedAt
+            } else {
+                context.insert(AchievementRecord(id: dto.id, key: dto.key, unlockedAt: dto.unlockedAt, celebrated: true))
+            }
         }
     }
 
@@ -365,6 +427,7 @@ final class LocalStore: SyncLocalStore {
         case .workout: remove(workout(id: id))
         case .workoutExercise: remove(workoutExercise(id: id))
         case .exerciseSet: remove(exerciseSet(id: id))
+        case .achievement: remove(achievement(id: id))
         }
     }
 

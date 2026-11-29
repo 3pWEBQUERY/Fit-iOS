@@ -16,6 +16,7 @@ enum SyncEntity: String, Codable, CaseIterable, Sendable {
     case workout
     case workoutExercise
     case exerciseSet
+    case achievement
 }
 
 struct ProfileDTO: Codable, Equatable, Sendable {
@@ -177,6 +178,15 @@ struct ExerciseSetDTO: Codable, Equatable, Sendable {
     var completed: Bool
 }
 
+/// Freigeschalteter Erfolg (Plakette). Pro Konto gibt es jeden Schlüssel einmal.
+struct AchievementDTO: Codable, Equatable, Sendable {
+    var id: UUID
+    var deletedAt: Date?
+    var rev: String?
+    var key: String
+    var unlockedAt: Date
+}
+
 /// Bibliotheksübung. Dasselbe Format hat die mitgelieferte `exercises.json`.
 struct ExerciseDTO: Codable, Equatable, Sendable {
     var id: UUID
@@ -218,6 +228,7 @@ enum SyncRecord: Equatable, Sendable {
     case workout(WorkoutDTO)
     case workoutExercise(WorkoutExerciseDTO)
     case exerciseSet(ExerciseSetDTO)
+    case achievement(AchievementDTO)
 
     var entity: SyncEntity {
         switch self {
@@ -231,6 +242,7 @@ enum SyncRecord: Equatable, Sendable {
         case .workout: return .workout
         case .workoutExercise: return .workoutExercise
         case .exerciseSet: return .exerciseSet
+        case .achievement: return .achievement
         }
     }
 
@@ -246,6 +258,7 @@ enum SyncRecord: Equatable, Sendable {
         case .workout(let dto): return dto.id
         case .workoutExercise(let dto): return dto.id
         case .exerciseSet(let dto): return dto.id
+        case .achievement(let dto): return dto.id
         }
     }
 
@@ -262,6 +275,7 @@ enum SyncRecord: Equatable, Sendable {
         case .workout(let dto): return dto.deletedAt != nil
         case .workoutExercise(let dto): return dto.deletedAt != nil
         case .exerciseSet(let dto): return dto.deletedAt != nil
+        case .achievement(let dto): return dto.deletedAt != nil
         }
     }
 
@@ -277,6 +291,7 @@ enum SyncRecord: Equatable, Sendable {
         case .workout(let dto): try container.encode(dto, forKey: .data)
         case .workoutExercise(let dto): try container.encode(dto, forKey: .data)
         case .exerciseSet(let dto): try container.encode(dto, forKey: .data)
+        case .achievement(let dto): try container.encode(dto, forKey: .data)
         }
     }
 }
@@ -355,10 +370,38 @@ struct PullResponse: Decodable, Sendable {
         var workouts: [WorkoutDTO] = []
         var workoutExercises: [WorkoutExerciseDTO] = []
         var exerciseSets: [ExerciseSetDTO] = []
+        var achievements: [AchievementDTO] = []
         var exercises: [ExerciseDTO] = []
         var guides: [GuideDTO] = []
 
         init() {}
+
+        private enum CodingKeys: String, CodingKey {
+            case profile, foods, recipes, recipeIngredients, foodEntries, waterEntries, weightEntries
+            case workouts, workoutExercises, exerciseSets, achievements, exercises, guides
+        }
+
+        /// Fehlende Listen gelten als leer, damit die App auch mit einem Server
+        /// spricht, der eine Entität noch nicht kennt.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func list<T: Decodable>(_ key: CodingKeys) throws -> [T] {
+                try container.decodeIfPresent([T].self, forKey: key) ?? []
+            }
+            profile = try container.decodeIfPresent(ProfileDTO.self, forKey: .profile)
+            foods = try list(.foods)
+            recipes = try list(.recipes)
+            recipeIngredients = try list(.recipeIngredients)
+            foodEntries = try list(.foodEntries)
+            waterEntries = try list(.waterEntries)
+            weightEntries = try list(.weightEntries)
+            workouts = try list(.workouts)
+            workoutExercises = try list(.workoutExercises)
+            exerciseSets = try list(.exerciseSets)
+            achievements = try list(.achievements)
+            exercises = try list(.exercises)
+            guides = try list(.guides)
+        }
 
         /// Alle nutzerbezogenen Zeilen dieser Seite, Eltern vor Kindern.
         var records: [SyncRecord] {
@@ -373,6 +416,7 @@ struct PullResponse: Decodable, Sendable {
             result += workouts.map(SyncRecord.workout)
             result += workoutExercises.map(SyncRecord.workoutExercise)
             result += exerciseSets.map(SyncRecord.exerciseSet)
+            result += achievements.map(SyncRecord.achievement)
             return result
         }
     }

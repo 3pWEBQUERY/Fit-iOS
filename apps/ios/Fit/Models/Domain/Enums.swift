@@ -171,6 +171,8 @@ enum PostKind: String, Codable, CaseIterable, Sendable {
     case waterStreak = "WATER_STREAK"
     case weightMilestone = "WEIGHT_MILESTONE"
     case workout = "WORKOUT"
+    case achievement = "ACHIEVEMENT"
+    case duel = "DUEL"
 }
 
 enum ChallengeMetric: String, Codable, Sendable {

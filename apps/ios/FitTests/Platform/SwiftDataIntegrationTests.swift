@@ -314,6 +314,69 @@ final class SwiftDataIntegrationTests: XCTestCase {
         try await render(NavigationStack { PasswordResetView(email: "lena@example.ch") {} })
     }
 
+    // MARK: - Erfolge
+
+    func testReachingTheWaterGoalUnlocksAndQueuesACelebration() throws {
+        completeOnboarding()
+        let center = environment.achievements
+        center.evaluate()
+        XCTAssertNil(center.current, "Ohne Daten gibt es nichts zu feiern")
+
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 2000))
+        environment.sync.localDataChanged()
+
+        XCTAssertEqual(center.current?.key, "water_goal_first")
+        let record = try XCTUnwrap(store.achievements().first)
+        XCTAssertEqual(record.key, "water_goal_first")
+        XCTAssertFalse(record.celebrated)
+        XCTAssertTrue(try store.hasPendingOperation(entity: .achievement, id: record.id))
+
+        center.dismissCurrent()
+        XCTAssertNil(center.current)
+        XCTAssertTrue(record.celebrated)
+        // Ein weiterer Schluck Wasser feiert nicht noch einmal.
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 250))
+        environment.sync.localDataChanged()
+        XCTAssertNil(center.current)
+        XCTAssertEqual(store.achievements().count, 1)
+    }
+
+    func testAchievementFromTheServerReplacesTheLocalDuplicateWithoutCelebration() throws {
+        completeOnboarding()
+        let localID = try XCTUnwrap(store.unlockAchievement(key: "first_meal")).id
+        store.save()
+        let serverID = UUID()
+        try store.upsertFromServer(.achievement(
+            AchievementDTO(id: serverID, deletedAt: nil, rev: "7", key: "first_meal", unlockedAt: Date(timeIntervalSince1970: 1_795_000_000))
+        ))
+        try store.commit()
+
+        XCTAssertEqual(store.achievements().map(\.id), [serverID])
+        XCTAssertNil(store.achievement(id: localID))
+        XCTAssertTrue(try XCTUnwrap(store.achievement(id: serverID)).celebrated)
+        // Ein Abgleich schaltet stumm frei, was schon verdient war.
+        store.context.insert(WaterEntryRecord(day: Day.today(), amountMl: 2000))
+        store.save()
+        environment.achievements.evaluate(celebrate: false)
+        XCTAssertNil(environment.achievements.current)
+        XCTAssertTrue(store.achievements().contains { $0.key == "water_goal_first" && $0.celebrated })
+    }
+
+    func testAchievementViewsRender() async throws {
+        completeOnboarding()
+        store.unlockAchievement(key: "water_goal_first", celebrated: true)
+        store.unlockAchievement(key: "workouts_10", celebrated: true)
+        store.save()
+        let definition = try XCTUnwrap(AchievementCatalog.definition(for: "water_goal_first"))
+        try await render(
+            CelebrationOverlay(definition: definition, onShare: {}, onDismiss: {})
+                .background(Color(.systemBackground)),
+            for: .milliseconds(1500), snapshot: "erfolg"
+        )
+        try await render(NavigationStack { AchievementsView() }, snapshot: "plaketten")
+        try await render(AchievementShareView(definition: definition))
+    }
+
     // MARK: - Ansichten rendern (führt ihre @Query-Abfragen wirklich aus)
 
     func testFoodSearchSheetRenders() async throws {

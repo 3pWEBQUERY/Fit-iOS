@@ -29,6 +29,9 @@ final class SyncCoordinator {
     private let keychain: KeychainStore
     private let images: ImageStore
     private let engine: SyncEngine
+    /// Wird nach jeder lokalen Änderung bzw. nach jedem erfolgreichen Abgleich aufgerufen.
+    @ObservationIgnored var onLocalChange: (() -> Void)?
+    @ObservationIgnored var onSynced: (() -> Void)?
     private var isRunning = false
     private var runAgain = false
     private var scheduled: Task<Void, Never>?
@@ -46,6 +49,7 @@ final class SyncCoordinator {
     /// Nach einer lokalen Änderung: speichern und kurz darauf gebündelt senden.
     func localDataChanged() {
         store.save()
+        onLocalChange?()
         pendingChanges = store.pendingCount
         scheduled?.cancel()
         scheduled = Task { [weak self] in
@@ -83,6 +87,7 @@ final class SyncCoordinator {
                 lastSyncAt = now
                 accountBlocked = store.profile().isBlocked
                 status = .idle
+                onSynced?()
             } catch let error as APIError where error.isUnauthorized {
                 // Das Token gilt nicht mehr: Das Konto wurde gelöscht oder die
                 // Sitzung beendet. Löschungen gewinnen, deshalb verschwinden auch

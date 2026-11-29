@@ -382,6 +382,23 @@ final class OutboxItem {
     }
 }
 
+/// Freigeschalteter Erfolg (Plakette).
+@Model
+final class AchievementRecord {
+    @Attribute(.unique) var id: UUID
+    var key: String
+    var unlockedAt: Date
+    /// Nur lokal: Die Feier wurde auf diesem Gerät schon gezeigt.
+    var celebrated: Bool
+
+    init(id: UUID = UUID(), key: String, unlockedAt: Date = Date(), celebrated: Bool = false) {
+        self.id = id
+        self.key = key
+        self.unlockedAt = unlockedAt
+        self.celebrated = celebrated
+    }
+}
+
 /// Stand der Synchronisation (genau eine Zeile).
 @Model
 final class SyncStateRecord {
@@ -413,7 +430,7 @@ enum FitSchema {
         ProfileRecord.self, FoodRecord.self, RecipeRecord.self, RecipeIngredientRecord.self,
         FoodEntryRecord.self, WaterEntryRecord.self, WeightEntryRecord.self, WorkoutRecord.self,
         WorkoutExerciseRecord.self, ExerciseSetRecord.self, ExerciseRecord.self, GuideRecord.self,
-        OutboxItem.self, SyncStateRecord.self,
+        AchievementRecord.self, OutboxItem.self, SyncStateRecord.self,
     ]
 
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {

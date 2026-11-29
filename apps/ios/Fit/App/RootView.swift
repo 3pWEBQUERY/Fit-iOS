@@ -59,7 +59,31 @@ extension RootView {
 }
 
 struct MainTabView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var sharedAchievement: AchievementDefinition?
+
     var body: some View {
+        tabs
+            .overlay {
+                if let current = environment.achievements.current {
+                    CelebrationOverlay(
+                        definition: current,
+                        onShare: {
+                            sharedAchievement = current
+                            environment.achievements.dismissCurrent()
+                        },
+                        onDismiss: { environment.achievements.dismissCurrent() }
+                    )
+                    .transition(.opacity)
+                }
+            }
+            .animation(.default, value: environment.achievements.current)
+            .sheet(item: $sharedAchievement) { definition in
+                AchievementShareView(definition: definition)
+            }
+    }
+
+    private var tabs: some View {
         TabView {
             TodayView()
                 .tabItem { Label("Heute", systemImage: "circle.circle") }

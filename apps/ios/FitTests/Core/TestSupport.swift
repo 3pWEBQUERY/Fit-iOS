@@ -99,6 +99,7 @@ extension SyncRecord {
         case .workout(var dto): dto.deletedAt = date; return .workout(dto)
         case .workoutExercise(var dto): dto.deletedAt = date; return .workoutExercise(dto)
         case .exerciseSet(var dto): dto.deletedAt = date; return .exerciseSet(dto)
+        case .achievement(var dto): dto.deletedAt = date; return .achievement(dto)
         }
     }
 }
@@ -280,6 +281,7 @@ final class FakeServer: SyncTransport, @unchecked Sendable {
             case .workout(let dto)?: changes.workouts.append(dto)
             case .workoutExercise(let dto)?: changes.workoutExercises.append(dto)
             case .exerciseSet(let dto)?: changes.exerciseSets.append(dto)
+            case .achievement(let dto)?: changes.achievements.append(dto)
             case nil: break
             }
         }

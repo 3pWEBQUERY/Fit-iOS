@@ -236,3 +236,9 @@ extension ExerciseSetRecord {
         completed = dto.completed
     }
 }
+
+extension AchievementRecord {
+    var dto: AchievementDTO {
+        AchievementDTO(id: id, deletedAt: nil, rev: nil, key: key, unlockedAt: unlockedAt)
+    }
+}
