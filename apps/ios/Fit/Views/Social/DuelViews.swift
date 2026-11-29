@@ -267,6 +267,7 @@ struct NewDuelView: View {
                         }
                     }
                     Picker("Dauer", selection: $days) {
+                        Text("Nur heute").tag(1)
                         Text("3 Tage").tag(3)
                         Text("7 Tage").tag(7)
                         Text("14 Tage").tag(14)
@@ -275,7 +276,7 @@ struct NewDuelView: View {
                 } header: {
                     Text("Worum es geht")
                 } footer: {
-                    Text("Der Wettkampf beginnt heute, sobald die andere Person annimmt. Gezählt wird, was ihr beide in der App erfasst.")
+                    Text("Der Wettkampf beginnt heute, sobald die andere Person annimmt. Gezählt wird, was ihr beide in der App erfasst. «Nur heute» passt, wenn ihr zusammen trainiert und euer Workout vergleichen wollt.")
                 }
                 if !hasDisplayName {
                     Section {
