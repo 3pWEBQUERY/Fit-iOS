@@ -1,0 +1,11 @@
+packages:
+  - apps/web
+
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+  - esbuild
+  - sharp
+
+ignoredBuiltDependencies:
+  - unrs-resolver

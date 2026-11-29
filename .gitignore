@@ -1,0 +1,40 @@
+# Abhängigkeiten
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Prisma (generierter Client)
+apps/web/src/generated/
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Umgebungen und Secrets
+.env
+.env.*
+!.env.example
+
+# Lokale Entwicklungsdaten
+.local/
+
+# Xcode / iOS
+apps/ios/*.xcodeproj/
+apps/ios/build/
+apps/ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+
+# Sonstiges
+.DS_Store
+*.pem
+npm-debug.log*
+.pnpm-debug.log*

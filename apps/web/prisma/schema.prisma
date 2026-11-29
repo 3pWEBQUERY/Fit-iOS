@@ -1,0 +1,732 @@
+// Quelle der Wahrheit für alle Daten. SwiftData in der iOS-App ist nur Cache.
+//
+// Synchronisierte Tabellen tragen `rev` (BigInt). Ein Datenbank-Trigger
+// (siehe Migration «sync_rev_trigger») setzt bei jedem INSERT/UPDATE
+// `rev = nextval('sync_rev_seq')` und `updatedAt = now()`. Damit vergibt immer
+// der Server `updatedAt`, egal ob API, Admin oder Seed-Skript schreibt.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum Sex {
+  FEMALE
+  MALE
+  DIVERSE
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+  VERY_ACTIVE
+}
+
+enum Goal {
+  LOSE
+  MAINTAIN
+  GAIN
+}
+
+enum SessionKind {
+  DEVICE
+  ADMIN
+}
+
+enum FoodSource {
+  OFF
+  CUSTOM
+  ADMIN
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  FOREARMS
+  CORE
+  GLUTES
+  QUADRICEPS
+  HAMSTRINGS
+  CALVES
+  FULL_BODY
+  CARDIO
+}
+
+enum GuideCategory {
+  WEIGHT_LOSS
+  MUSCLE_GAIN
+  RECOVERY
+  NUTRITION
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+}
+
+enum MediaAccess {
+  // Nur Eigentümer und Admins (z. B. Fotos von Foodtracker-Einträgen).
+  PRIVATE
+  // Jede angemeldete App-Sitzung und Admins (Bibliothek, Community).
+  AUTHENTICATED
+}
+
+enum PostKind {
+  TEXT
+  MACROS
+  WATER_STREAK
+  WEIGHT_MILESTONE
+  WORKOUT
+}
+
+enum ChallengeMetric {
+  // Tage mit mindestens einem Foodtracker-Eintrag
+  TRACKING_DAYS
+  // Tage, an denen das Wasserziel erreicht wurde
+  WATER_GOAL_DAYS
+  // Anzahl abgeschlossener Workouts
+  WORKOUTS
+  // Bewegtes Gewicht in kg (Wiederholungen × Gewicht)
+  TRAINING_VOLUME_KG
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  USER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  DANGEROUS_ADVICE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+// ───────────────────────── Konten ─────────────────────────
+
+model User {
+  id        String    @id @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  displayName String?
+  // Stabile Apple-Nutzerkennung («sub» aus dem Identity-Token), nur gesetzt
+  // nach «Mit Apple anmelden».
+  appleSub    String? @unique
+
+  // Profil
+  birthYear     Int?
+  sex           Sex?
+  heightCm      Float?
+  activityLevel ActivityLevel?
+  goal          Goal?
+
+  // Ziele
+  calorieGoalKcal Int?
+  proteinGoalG    Int?
+  carbsGoalG      Int?
+  fatGoalG        Int?
+  waterGoalMl     Int?
+  weightGoalKg    Float?
+
+  // Einwilligung (nDSG/DSGVO) und Onboarding
+  consentAt             DateTime?
+  consentVersion        String?
+  onboardingCompletedAt DateTime?
+
+  // Moderation
+  blockedAt     DateTime?
+  blockedReason String?
+
+  sessions          Session[]
+  foods             Food[]                   @relation("FoodOwner")
+  createdFoods      Food[]                   @relation("FoodCreator")
+  recipes           Recipe[]
+  recipeIngredients RecipeIngredient[]
+  foodEntries       FoodEntry[]
+  waterEntries      WaterEntry[]
+  weightEntries     WeightEntry[]
+  workouts          Workout[]
+  workoutExercises  WorkoutExercise[]
+  exerciseSets      ExerciseSet[]
+  media             Media[]
+  posts             Post[]
+  comments          Comment[]
+  likes             Like[]
+  participations    ChallengeParticipation[]
+  reportsFiled      Report[]                 @relation("Reporter")
+  reportsAgainst    Report[]                 @relation("ReportedUser")
+  blocksCreated     Block[]                  @relation("Blocker")
+  blocksReceived    Block[]                  @relation("Blocked")
+
+  @@index([rev])
+  @@index([createdAt])
+}
+
+model Session {
+  id          String      @id @default(uuid()) @db.Uuid
+  kind        SessionKind
+  // SHA-256 des Tokens; das Token selbst wird nie gespeichert.
+  tokenHash   String      @unique
+  userId      String?     @db.Uuid
+  adminUserId String?     @db.Uuid
+  createdAt   DateTime    @default(now())
+  lastUsedAt  DateTime    @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  userAgent   String?
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([adminUserId])
+  @@index([lastUsedAt])
+}
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastLoginAt  DateTime?
+  disabledAt   DateTime?
+
+  sessions  Session[]
+  auditLogs AuditLog[]
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  createdAt    DateTime @default(now())
+  adminUserId  String?  @db.Uuid
+  // z. B. «foodEntry.update», «user.view», «auth.login»
+  action       String
+  entityType   String
+  entityId     String?
+  // Betroffene Person, falls die Aktion Personendaten berührt.
+  targetUserId String?  @db.Uuid
+  summary      String?
+  before       Json?
+  after        Json?
+
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([targetUserId])
+  @@index([adminUserId])
+}
+
+// Zähler für Rate-Limits (pro Token bzw. pro Login-Schlüssel und Zeitfenster).
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
+// ───────────────────────── Ernährung ─────────────────────────
+
+model Food {
+  id        String    @id @db.Uuid
+  // Eigentümer bei eigenen Lebensmitteln (CUSTOM). NULL = für alle sichtbar
+  // (ADMIN sowie Open-Food-Facts-Snapshots).
+  userId    String?   @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  source          FoodSource
+  createdByUserId String?    @db.Uuid
+  barcode         String?
+  name            String
+  brand           String?
+  servingSizeG    Float?
+  servingLabel    String?
+
+  // Nährwerte pro 100 g. NULL = unbekannt (Open Food Facts liefert nicht
+  // immer alle Felder).
+  kcal          Float?
+  proteinG      Float?
+  carbsG        Float?
+  sugarG        Float?
+  fatG          Float?
+  saturatedFatG Float?
+  fiberG        Float?
+  saltG         Float?
+
+  imageId  String? @db.Uuid
+  verified Boolean @default(false)
+
+  user        User?              @relation("FoodOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?              @relation("FoodCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  image       Media?             @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  entries     FoodEntry[]
+  ingredients RecipeIngredient[]
+
+  @@index([userId, rev])
+  @@index([rev])
+  @@index([barcode])
+  @@index([source])
+}
+
+model Recipe {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  name     String
+  servings Float   @default(1)
+  notes    String?
+  imageId  String? @db.Uuid
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  image       Media?             @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  ingredients RecipeIngredient[]
+  entries     FoodEntry[]
+
+  @@index([userId, rev])
+}
+
+model RecipeIngredient {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  recipeId String @db.Uuid
+  foodId   String @db.Uuid
+  grams    Float
+  position Int    @default(0)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@index([userId, rev])
+  @@index([recipeId])
+  @@index([foodId])
+}
+
+model FoodEntry {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  // Kalendertag aus Sicht der Nutzerin/des Nutzers (ohne Zeitzone).
+  date     DateTime @db.Date
+  meal     MealType
+  foodId   String?  @db.Uuid
+  recipeId String?  @db.Uuid
+  grams    Float
+
+  // Nährwert-Snapshot für die erfasste Menge. Bleibt erhalten, auch wenn das
+  // Lebensmittel später geändert oder gelöscht wird.
+  foodName      String
+  brand         String?
+  kcal          Float
+  proteinG      Float
+  carbsG        Float
+  sugarG        Float?
+  fatG          Float
+  saturatedFatG Float?
+  fiberG        Float?
+  saltG         Float?
+
+  imageId String? @db.Uuid
+  note    String?
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food   Food?   @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  recipe Recipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  image  Media?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([userId, rev])
+  @@index([userId, date])
+  @@index([date])
+  @@index([createdAt])
+}
+
+model WaterEntry {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  date     DateTime @db.Date
+  amountMl Int
+  loggedAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, rev])
+  @@index([userId, date])
+}
+
+model WeightEntry {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  date     DateTime @db.Date
+  weightKg Float
+  note     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, rev])
+  @@index([userId, date])
+}
+
+// ───────────────────────── Training ─────────────────────────
+
+model Exercise {
+  id        String    @id @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  name             String
+  muscleGroup      MuscleGroup
+  secondaryMuscles MuscleGroup[]
+  equipment        String?
+  instructions     String
+  tips             String[]
+  imageId          String?       @db.Uuid
+  isPublished      Boolean       @default(true)
+
+  image            Media?            @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  workoutExercises WorkoutExercise[]
+
+  @@index([rev])
+  @@index([muscleGroup])
+}
+
+model Workout {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  name       String
+  date       DateTime  @db.Date
+  startedAt  DateTime?
+  finishedAt DateTime?
+  notes      String?
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+
+  @@index([userId, rev])
+  @@index([userId, date])
+}
+
+model WorkoutExercise {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  workoutId    String  @db.Uuid
+  exerciseId   String? @db.Uuid
+  // Snapshot des Übungsnamens, damit das Workout lesbar bleibt, wenn die
+  // Bibliotheksübung umbenannt oder entfernt wird.
+  exerciseName String
+  position     Int     @default(0)
+  notes        String?
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout  Workout       @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise?     @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+  sets     ExerciseSet[]
+
+  @@index([userId, rev])
+  @@index([workoutId])
+}
+
+model ExerciseSet {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  workoutExerciseId String  @db.Uuid
+  position          Int     @default(0)
+  reps              Int?
+  weightKg          Float?
+  durationSec       Int?
+  completed         Boolean @default(false)
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutExercise WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, rev])
+  @@index([workoutExerciseId])
+}
+
+model Guide {
+  id        String    @id @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  slug           String        @unique
+  category       GuideCategory
+  title          String
+  summary        String
+  // Markdown
+  body           String
+  readingMinutes Int           @default(3)
+  position       Int           @default(0)
+  imageId        String?       @db.Uuid
+  isPublished    Boolean       @default(true)
+
+  image Media? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([rev])
+  @@index([category, position])
+}
+
+// ───────────────────────── Community ─────────────────────────
+
+model Post {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  kind        PostKind @default(TEXT)
+  text        String?
+  imageId     String?  @db.Uuid
+  // Kennzahlen der Share-Card (z. B. kcal, Protein, Streak-Tage).
+  payload     Json?
+  challengeId String?  @db.Uuid
+
+  // Von der Moderation ausgeblendet.
+  hiddenAt     DateTime?
+  hiddenReason String?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  image     Media?     @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  challenge Challenge? @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  comments  Comment[]
+  likes     Like[]
+  reports   Report[]
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([challengeId])
+}
+
+model Comment {
+  id        String    @id @db.Uuid
+  postId    String    @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  text         String
+  hiddenAt     DateTime?
+  hiddenReason String?
+
+  post    Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@index([postId, createdAt])
+  @@index([userId])
+}
+
+model Like {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+model Challenge {
+  id        String    @id @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  title       String
+  description String
+  metric      ChallengeMetric
+  target      Int
+  startDate   DateTime        @db.Date
+  endDate     DateTime        @db.Date
+  imageId     String?         @db.Uuid
+  isPublished Boolean         @default(true)
+
+  image          Media?                   @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  participations ChallengeParticipation[]
+  posts          Post[]
+
+  @@index([startDate, endDate])
+}
+
+model ChallengeParticipation {
+  id          String   @id @default(uuid()) @db.Uuid
+  challengeId String   @db.Uuid
+  userId      String   @db.Uuid
+  joinedAt    DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, userId])
+  @@index([userId])
+}
+
+model Report {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reporterId   String           @db.Uuid
+  targetType   ReportTargetType
+  postId       String?          @db.Uuid
+  commentId    String?          @db.Uuid
+  targetUserId String?          @db.Uuid
+  reason       ReportReason
+  details      String?
+
+  status          ReportStatus @default(OPEN)
+  resolvedAt      DateTime?
+  resolvedByAdmin String?      @db.Uuid
+  resolutionNote  String?
+
+  reporter   User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  post       Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment    Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  targetUser User?    @relation("ReportedUser", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+}
+
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// ───────────────────────── Sonstiges ─────────────────────────
+
+model Media {
+  id        String    @id @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Eigentümer (App) bzw. hochladender Admin. Genau eines der beiden ist gesetzt.
+  userId      String? @db.Uuid
+  adminUserId String? @db.Uuid
+
+  // Objektschlüssel im privaten Bucket.
+  key         String      @unique
+  contentType String
+  sizeBytes   Int
+  status      MediaStatus @default(PENDING)
+  access      MediaAccess @default(PRIVATE)
+  confirmedAt DateTime?
+
+  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foods       Food[]
+  recipes     Recipe[]
+  foodEntries FoodEntry[]
+  exercises   Exercise[]
+  guides      Guide[]
+  posts       Post[]
+  challenges  Challenge[]
+
+  @@index([userId])
+  @@index([status, createdAt])
+}
+
+model WaitlistSignup {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  createdAt DateTime @default(now())
+  consentAt DateTime
+  source    String?
+  note      String?
+}
+
+model SiteSetting {
+  key              String   @id
+  value            String
+  updatedAt        DateTime @updatedAt
+  updatedByAdminId String?  @db.Uuid
+}

@@ -1,0 +1,600 @@
+[
+  {
+    "id": "a5a6e2c7-3ef1-5edb-a0dc-99080bafda75",
+    "name": "Bankdrücken",
+    "muscleGroup": "CHEST",
+    "secondaryMuscles": [
+      "TRICEPS",
+      "SHOULDERS"
+    ],
+    "equipment": "Langhantel, Flachbank",
+    "instructions": "Lege dich so auf die Bank, dass die Augen unter der Stange sind. Greife etwas weiter als schulterbreit, ziehe die Schulterblätter zusammen und stelle die Füsse fest auf den Boden. Senke die Stange kontrolliert zur unteren Brust und drücke sie gerade nach oben, bis die Arme gestreckt sind.",
+    "tips": [
+      "Schulterblätter während des ganzen Satzes hinten unten halten.",
+      "Ellbogen etwa 45 bis 70 Grad vom Körper abspreizen, nicht im rechten Winkel.",
+      "Bei schweren Sätzen mit Sicherung oder Trainingspartner arbeiten."
+    ]
+  },
+  {
+    "id": "243f3694-f192-5bf3-abef-4a98090ff4a2",
+    "name": "Schrägbankdrücken mit Kurzhanteln",
+    "muscleGroup": "CHEST",
+    "secondaryMuscles": [
+      "SHOULDERS",
+      "TRICEPS"
+    ],
+    "equipment": "Kurzhanteln, Schrägbank",
+    "instructions": "Stelle die Bank auf 30 bis 45 Grad. Drücke die Kurzhanteln über der oberen Brust nach oben und senke sie langsam ab, bis die Oberarme etwa parallel zum Boden sind. Die Handgelenke bleiben gerade über den Ellbogen.",
+    "tips": [
+      "Die Hanteln oben nicht zusammenschlagen, die Spannung bleibt auf der Brust.",
+      "Ein zu steiler Bankwinkel verlagert die Arbeit auf die Schultern."
+    ]
+  },
+  {
+    "id": "7baa0e60-4332-582b-8df4-48ad8dfeec70",
+    "name": "Liegestütze",
+    "muscleGroup": "CHEST",
+    "secondaryMuscles": [
+      "TRICEPS",
+      "CORE",
+      "SHOULDERS"
+    ],
+    "equipment": "Körpergewicht",
+    "instructions": "Stütze dich mit den Händen etwas weiter als schulterbreit auf. Der Körper bildet von Kopf bis Fersen eine Linie. Senke die Brust bis knapp über den Boden und drücke dich wieder hoch.",
+    "tips": [
+      "Bauch und Gesäss anspannen, damit die Hüfte nicht durchhängt.",
+      "Zu schwer? Hände erhöht auf eine Bank stellen. Zu leicht? Füsse erhöhen."
+    ]
+  },
+  {
+    "id": "96c695a0-76ac-5167-b133-e8d032199ed6",
+    "name": "Butterfly am Kabelzug",
+    "muscleGroup": "CHEST",
+    "secondaryMuscles": [
+      "SHOULDERS"
+    ],
+    "equipment": "Kabelzug",
+    "instructions": "Stelle die Rollen auf Schulterhöhe und nimm einen leichten Ausfallschritt ein. Führe die Griffe mit leicht gebeugten Armen in einem weiten Bogen vor der Brust zusammen und lasse sie kontrolliert zurück.",
+    "tips": [
+      "Den Ellbogenwinkel während der Bewegung nicht verändern.",
+      "Am Endpunkt die Brust kurz bewusst anspannen."
+    ]
+  },
+  {
+    "id": "e758de29-4524-562e-9c91-c11a372900cf",
+    "name": "Dips",
+    "muscleGroup": "CHEST",
+    "secondaryMuscles": [
+      "TRICEPS",
+      "SHOULDERS"
+    ],
+    "equipment": "Barren",
+    "instructions": "Stütze dich mit gestreckten Armen am Barren ab und neige den Oberkörper leicht nach vorne. Senke dich ab, bis die Oberarme etwa parallel zum Boden sind, und drücke dich wieder hoch.",
+    "tips": [
+      "Nur so tief gehen, wie es die Schultern schmerzfrei zulassen.",
+      "Für mehr Trizeps den Oberkörper aufrechter halten."
+    ]
+  },
+  {
+    "id": "af1a306a-f3cb-51df-a178-3a8bc99ab9b4",
+    "name": "Klimmzüge",
+    "muscleGroup": "BACK",
+    "secondaryMuscles": [
+      "BICEPS",
+      "FOREARMS",
+      "CORE"
+    ],
+    "equipment": "Klimmzugstange",
+    "instructions": "Greife die Stange etwas weiter als schulterbreit im Obergriff. Ziehe die Schulterblätter nach unten und dann die Brust zur Stange, bis das Kinn darüber ist. Senke dich kontrolliert ab, bis die Arme fast gestreckt sind.",
+    "tips": [
+      "Ohne Schwung arbeiten, die Beine bleiben ruhig.",
+      "Mit einem Widerstandsband oder an der Klimmzugmaschine lässt sich die Übung erleichtern."
+    ]
+  },
+  {
+    "id": "b397e08c-7af5-5d98-a05b-7e7ab74a58a5",
+    "name": "Latzug",
+    "muscleGroup": "BACK",
+    "secondaryMuscles": [
+      "BICEPS",
+      "FOREARMS"
+    ],
+    "equipment": "Latzugmaschine",
+    "instructions": "Setze dich aufrecht hin und fixiere die Oberschenkel unter dem Polster. Ziehe die Stange zur oberen Brust, indem du die Ellbogen nach unten und hinten führst. Lasse die Stange kontrolliert wieder nach oben.",
+    "tips": [
+      "Nicht weit nach hinten lehnen und nicht hinter den Nacken ziehen.",
+      "Die Bewegung mit den Schulterblättern einleiten, nicht mit den Armen."
+    ]
+  },
+  {
+    "id": "96e526b6-0ef5-54be-85e8-4c545b274243",
+    "name": "Langhantelrudern",
+    "muscleGroup": "BACK",
+    "secondaryMuscles": [
+      "BICEPS",
+      "HAMSTRINGS",
+      "CORE"
+    ],
+    "equipment": "Langhantel",
+    "instructions": "Beuge die Knie leicht und neige den Oberkörper mit geradem Rücken nach vorne. Ziehe die Stange zum Bauchnabel, die Ellbogen bleiben nah am Körper. Senke die Stange kontrolliert ab.",
+    "tips": [
+      "Der Rücken bleibt während des ganzen Satzes gerade.",
+      "Lieber weniger Gewicht als Schwung aus dem Oberkörper."
+    ]
+  },
+  {
+    "id": "46f044e3-28de-5ad6-8c9c-c609f2ab0c29",
+    "name": "Rudern am Kabelzug sitzend",
+    "muscleGroup": "BACK",
+    "secondaryMuscles": [
+      "BICEPS",
+      "FOREARMS"
+    ],
+    "equipment": "Kabelzug",
+    "instructions": "Setze dich mit leicht gebeugten Knien an den Kabelzug. Ziehe den Griff zum Bauch und führe die Schulterblätter zusammen. Lasse die Arme kontrolliert wieder nach vorne, ohne den Rücken rund zu machen.",
+    "tips": [
+      "Oberkörper ruhig halten, nicht vor- und zurückschaukeln.",
+      "Am Endpunkt eine Sekunde halten."
+    ]
+  },
+  {
+    "id": "53e13ea7-2b4b-5eb3-ac8a-8eaf3830f714",
+    "name": "Kreuzheben",
+    "muscleGroup": "BACK",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS",
+      "QUADRICEPS",
+      "CORE",
+      "FOREARMS"
+    ],
+    "equipment": "Langhantel",
+    "instructions": "Stelle dich hüftbreit so hin, dass die Stange über dem Mittelfuss liegt. Greife die Stange, strecke den Rücken, spanne den Rumpf an und hebe die Stange nah am Körper, indem du Knie und Hüfte gleichzeitig streckst. Setze sie auf dem gleichen Weg wieder ab.",
+    "tips": [
+      "Der Rücken bleibt gerade, die Stange bleibt nah am Schienbein.",
+      "Technik mit leichtem Gewicht lernen, bevor du steigerst.",
+      "Vor jeder Wiederholung neu Spannung aufbauen."
+    ]
+  },
+  {
+    "id": "72fce694-8d19-54bb-805b-cd6eedc4f68b",
+    "name": "Face Pulls",
+    "muscleGroup": "SHOULDERS",
+    "secondaryMuscles": [
+      "BACK"
+    ],
+    "equipment": "Kabelzug mit Seil",
+    "instructions": "Stelle die Rolle auf Kopfhöhe. Ziehe das Seil zum Gesicht, die Ellbogen bleiben hoch und die Hände gehen auseinander. Führe das Seil kontrolliert zurück.",
+    "tips": [
+      "Mit leichtem Gewicht und sauberer Technik arbeiten.",
+      "Gut als Ausgleich zu viel Drücken und Schreibtischarbeit."
+    ]
+  },
+  {
+    "id": "05cd34c3-7590-5bf2-b393-5bbf70a140d6",
+    "name": "Schulterdrücken mit Kurzhanteln",
+    "muscleGroup": "SHOULDERS",
+    "secondaryMuscles": [
+      "TRICEPS",
+      "CORE"
+    ],
+    "equipment": "Kurzhanteln",
+    "instructions": "Sitze aufrecht mit den Hanteln auf Schulterhöhe. Drücke sie nach oben, bis die Arme fast gestreckt sind, und senke sie kontrolliert auf Ohrhöhe ab.",
+    "tips": [
+      "Kein Hohlkreuz machen, Rumpf angespannt halten.",
+      "Die Ellbogen leicht vor dem Körper führen."
+    ]
+  },
+  {
+    "id": "ce15d32a-6036-51fc-9a5b-24713d5b1640",
+    "name": "Seitheben",
+    "muscleGroup": "SHOULDERS",
+    "secondaryMuscles": [],
+    "equipment": "Kurzhanteln",
+    "instructions": "Stehe aufrecht mit den Hanteln neben dem Körper. Hebe die Arme mit leicht gebeugten Ellbogen seitlich bis auf Schulterhöhe und senke sie langsam wieder ab.",
+    "tips": [
+      "Ohne Schwung arbeiten, lieber leichtere Hanteln nehmen.",
+      "Die Schultern nicht zu den Ohren hochziehen."
+    ]
+  },
+  {
+    "id": "f7f66394-f147-5aec-a24a-640895ee4d45",
+    "name": "Überkopfdrücken stehend",
+    "muscleGroup": "SHOULDERS",
+    "secondaryMuscles": [
+      "TRICEPS",
+      "CORE"
+    ],
+    "equipment": "Langhantel",
+    "instructions": "Die Stange liegt auf der oberen Brust, die Hände etwas weiter als schulterbreit. Spanne Bauch und Gesäss an und drücke die Stange gerade über den Kopf. Senke sie kontrolliert zurück.",
+    "tips": [
+      "Den Kopf leicht zurücknehmen, damit die Stange gerade nach oben kann.",
+      "Nicht ins Hohlkreuz ausweichen."
+    ]
+  },
+  {
+    "id": "1aaf7531-c0a0-553d-822a-209b7a42c5aa",
+    "name": "Bizepscurls mit Kurzhanteln",
+    "muscleGroup": "BICEPS",
+    "secondaryMuscles": [
+      "FOREARMS"
+    ],
+    "equipment": "Kurzhanteln",
+    "instructions": "Stehe aufrecht, die Ellbogen bleiben nah am Körper. Beuge die Arme und drehe die Handflächen dabei nach oben. Senke die Hanteln langsam wieder ab.",
+    "tips": [
+      "Der Oberkörper bleibt ruhig, kein Schwung aus der Hüfte.",
+      "Die Abwärtsbewegung zählt mit: zwei bis drei Sekunden ablassen."
+    ]
+  },
+  {
+    "id": "b8739e9f-273e-5376-9e64-a9739fc24f4e",
+    "name": "Hammercurls",
+    "muscleGroup": "BICEPS",
+    "secondaryMuscles": [
+      "FOREARMS"
+    ],
+    "equipment": "Kurzhanteln",
+    "instructions": "Halte die Hanteln im neutralen Griff, die Daumen zeigen nach oben. Beuge die Arme, ohne die Ellbogen nach vorne zu schieben, und senke die Hanteln kontrolliert ab.",
+    "tips": [
+      "Trainiert zusätzlich die Unterarme.",
+      "Abwechselnd oder beidseitig ausführbar."
+    ]
+  },
+  {
+    "id": "a6a140c1-cf6e-5f96-b038-8fd28bbfbc58",
+    "name": "Trizepsdrücken am Kabelzug",
+    "muscleGroup": "TRICEPS",
+    "secondaryMuscles": [],
+    "equipment": "Kabelzug",
+    "instructions": "Stelle die Rolle hoch ein und greife Seil oder Stange. Die Ellbogen bleiben am Körper fixiert. Strecke die Arme nach unten durch und lasse sie kontrolliert zurück bis etwa 90 Grad.",
+    "tips": [
+      "Nur die Unterarme bewegen sich.",
+      "Am unteren Punkt den Trizeps kurz anspannen."
+    ]
+  },
+  {
+    "id": "80a1def6-bdc1-5380-b620-80412961dd7d",
+    "name": "Trizepsstrecken über Kopf",
+    "muscleGroup": "TRICEPS",
+    "secondaryMuscles": [],
+    "equipment": "Kurzhantel",
+    "instructions": "Halte eine Kurzhantel mit beiden Händen über dem Kopf. Senke sie hinter den Kopf, indem du die Ellbogen beugst, und strecke die Arme wieder.",
+    "tips": [
+      "Die Ellbogen zeigen nach vorne und driften nicht nach aussen.",
+      "Rumpf anspannen, kein Hohlkreuz."
+    ]
+  },
+  {
+    "id": "6c8fd8a1-0745-564b-9d13-4a9cc3c03c59",
+    "name": "Enges Bankdrücken",
+    "muscleGroup": "TRICEPS",
+    "secondaryMuscles": [
+      "CHEST",
+      "SHOULDERS"
+    ],
+    "equipment": "Langhantel, Flachbank",
+    "instructions": "Greife die Stange etwa schulterbreit. Senke sie mit nah am Körper geführten Ellbogen zur unteren Brust und drücke sie wieder hoch.",
+    "tips": [
+      "Nicht zu eng greifen, das belastet die Handgelenke.",
+      "Ellbogen bleiben nah am Oberkörper."
+    ]
+  },
+  {
+    "id": "188d4100-85a1-5f5a-98ba-4f9b382a9d41",
+    "name": "Kniebeugen",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS",
+      "CORE"
+    ],
+    "equipment": "Langhantel",
+    "instructions": "Lege die Stange auf den oberen Rücken und stelle die Füsse etwa schulterbreit. Spanne den Rumpf an und beuge Hüfte und Knie, bis die Oberschenkel mindestens parallel zum Boden sind. Drücke dich über den ganzen Fuss wieder hoch.",
+    "tips": [
+      "Die Knie zeigen in Richtung der Zehen.",
+      "Der Rücken bleibt gerade, der Blick geht nach vorne.",
+      "Tiefe geht vor Gewicht."
+    ]
+  },
+  {
+    "id": "fef14c6d-1aaa-58c4-82ce-fbed82e66680",
+    "name": "Goblet Squat",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "CORE"
+    ],
+    "equipment": "Kurzhantel oder Kettlebell",
+    "instructions": "Halte das Gewicht vor der Brust. Gehe mit aufrechtem Oberkörper tief in die Hocke und drücke dich wieder hoch.",
+    "tips": [
+      "Ideal, um die Kniebeuge zu lernen.",
+      "Die Ellbogen dürfen unten die Knie leicht nach aussen drücken."
+    ]
+  },
+  {
+    "id": "2c44fdd3-9bbe-5c33-848b-c190318495bb",
+    "name": "Beinpresse",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS"
+    ],
+    "equipment": "Beinpresse",
+    "instructions": "Stelle die Füsse schulterbreit auf die Plattform. Senke das Gewicht, bis die Knie etwa 90 Grad gebeugt sind, und drücke es wieder weg, ohne die Knie ganz durchzustrecken.",
+    "tips": [
+      "Der untere Rücken bleibt am Polster.",
+      "Die Knie nicht nach innen fallen lassen."
+    ]
+  },
+  {
+    "id": "4c5f555c-aa92-54e8-9730-8c7982f8e99e",
+    "name": "Ausfallschritte",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS",
+      "CORE"
+    ],
+    "equipment": "Körpergewicht oder Kurzhanteln",
+    "instructions": "Mache einen grossen Schritt nach vorne und senke das hintere Knie fast bis zum Boden. Drücke dich über das vordere Bein zurück in den Stand und wechsle die Seite.",
+    "tips": [
+      "Der Oberkörper bleibt aufrecht.",
+      "Das vordere Knie bleibt über dem Fuss."
+    ]
+  },
+  {
+    "id": "2014df08-e45b-5019-93a2-b95f7db0ae36",
+    "name": "Beinstrecker",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [],
+    "equipment": "Beinstreckmaschine",
+    "instructions": "Stelle die Maschine so ein, dass die Kniegelenke auf Höhe der Drehachse sind. Strecke die Beine kontrolliert und senke das Gewicht langsam ab.",
+    "tips": [
+      "Oben kurz halten, nicht mit Schwung arbeiten."
+    ]
+  },
+  {
+    "id": "b2798425-f5a6-5e70-afa8-a70023be1eb6",
+    "name": "Bulgarische Kniebeuge",
+    "muscleGroup": "QUADRICEPS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS"
+    ],
+    "equipment": "Bank, Kurzhanteln",
+    "instructions": "Lege den hinteren Fuss auf eine Bank. Senke dich über das vordere Bein ab, bis der Oberschenkel etwa parallel zum Boden ist, und drücke dich wieder hoch.",
+    "tips": [
+      "Erst ohne Zusatzgewicht das Gleichgewicht finden.",
+      "Ein grösserer Schritt betont das Gesäss, ein kleinerer den Oberschenkel."
+    ]
+  },
+  {
+    "id": "8301b34f-557c-574b-8047-dc66c054aecf",
+    "name": "Rumänisches Kreuzheben",
+    "muscleGroup": "HAMSTRINGS",
+    "secondaryMuscles": [
+      "GLUTES",
+      "BACK"
+    ],
+    "equipment": "Langhantel oder Kurzhanteln",
+    "instructions": "Stehe aufrecht mit leicht gebeugten Knien. Schiebe die Hüfte nach hinten und führe das Gewicht nah an den Beinen nach unten, bis du eine deutliche Dehnung in der Oberschenkelrückseite spürst. Richte dich über die Hüfte wieder auf.",
+    "tips": [
+      "Der Rücken bleibt gerade, die Bewegung kommt aus der Hüfte.",
+      "Nur so tief gehen, wie der Rücken gerade bleibt."
+    ]
+  },
+  {
+    "id": "c48e16ca-dcf3-555a-a3cc-3e4c1f38bae7",
+    "name": "Beinbeuger liegend",
+    "muscleGroup": "HAMSTRINGS",
+    "secondaryMuscles": [
+      "CALVES"
+    ],
+    "equipment": "Beinbeugemaschine",
+    "instructions": "Lege dich bäuchlings auf die Maschine, das Polster liegt knapp über den Fersen. Beuge die Beine kontrolliert und senke das Gewicht langsam ab.",
+    "tips": [
+      "Die Hüfte bleibt auf dem Polster.",
+      "Langsam ablassen, das ist die halbe Übung."
+    ]
+  },
+  {
+    "id": "d883ab89-2271-52ef-8c0e-73d363b57f56",
+    "name": "Hip Thrust",
+    "muscleGroup": "GLUTES",
+    "secondaryMuscles": [
+      "HAMSTRINGS",
+      "CORE"
+    ],
+    "equipment": "Langhantel, Bank",
+    "instructions": "Lehne den oberen Rücken an eine Bank, die Stange liegt gepolstert auf der Hüfte. Drücke die Hüfte nach oben, bis Oberkörper und Oberschenkel eine Linie bilden, und senke sie kontrolliert ab.",
+    "tips": [
+      "Oben das Gesäss bewusst anspannen.",
+      "Das Kinn leicht zur Brust nehmen, kein Hohlkreuz."
+    ]
+  },
+  {
+    "id": "41ee91ed-8399-5b00-8512-51420c39c44e",
+    "name": "Glute Bridge",
+    "muscleGroup": "GLUTES",
+    "secondaryMuscles": [
+      "HAMSTRINGS",
+      "CORE"
+    ],
+    "equipment": "Körpergewicht",
+    "instructions": "Lege dich auf den Rücken und stelle die Füsse hüftbreit auf. Hebe die Hüfte, bis Knie, Hüfte und Schultern eine Linie bilden, und senke sie langsam wieder ab.",
+    "tips": [
+      "Einbeinig ausgeführt wird die Übung deutlich anspruchsvoller."
+    ]
+  },
+  {
+    "id": "c2d67563-47c8-5b71-bcbe-6e92cc50f69e",
+    "name": "Wadenheben stehend",
+    "muscleGroup": "CALVES",
+    "secondaryMuscles": [],
+    "equipment": "Stufe oder Wadenmaschine",
+    "instructions": "Stelle dich mit den Fussballen auf eine Stufe. Drücke dich so hoch wie möglich und senke die Fersen langsam unter die Stufenkante ab.",
+    "tips": [
+      "Den vollen Bewegungsumfang nutzen.",
+      "Oben und unten kurz innehalten."
+    ]
+  },
+  {
+    "id": "9b85b847-5f8a-58a8-a99e-6df7e32c7ca9",
+    "name": "Plank",
+    "muscleGroup": "CORE",
+    "secondaryMuscles": [
+      "SHOULDERS",
+      "GLUTES"
+    ],
+    "equipment": "Körpergewicht",
+    "instructions": "Stütze dich auf Unterarme und Zehenspitzen. Der Körper bildet eine gerade Linie. Spanne Bauch und Gesäss an und halte die Position.",
+    "tips": [
+      "Die Hüfte weder durchhängen lassen noch hochschieben.",
+      "Lieber kürzer und sauber als lang und im Hohlkreuz."
+    ]
+  },
+  {
+    "id": "dcf1f3f9-bb54-500b-abc9-95934dd5f39b",
+    "name": "Hängendes Beinheben",
+    "muscleGroup": "CORE",
+    "secondaryMuscles": [
+      "FOREARMS"
+    ],
+    "equipment": "Klimmzugstange",
+    "instructions": "Hänge dich an die Stange. Hebe die gestreckten oder gebeugten Beine kontrolliert bis mindestens auf Hüfthöhe und senke sie langsam ab.",
+    "tips": [
+      "Ohne Schwung arbeiten.",
+      "Mit gebeugten Knien ist die Übung leichter."
+    ]
+  },
+  {
+    "id": "abb7488f-d23f-5ff7-a71d-76ad73b9b20a",
+    "name": "Crunches",
+    "muscleGroup": "CORE",
+    "secondaryMuscles": [],
+    "equipment": "Körpergewicht",
+    "instructions": "Lege dich auf den Rücken, die Füsse sind aufgestellt. Rolle den Oberkörper ein, bis die Schulterblätter vom Boden abheben, und senke dich langsam zurück.",
+    "tips": [
+      "Nicht am Kopf ziehen, der Blick geht schräg nach oben.",
+      "Die Bewegung ist klein und kontrolliert."
+    ]
+  },
+  {
+    "id": "9deea2d2-162e-5197-982d-79f49b7e44b4",
+    "name": "Russian Twist",
+    "muscleGroup": "CORE",
+    "secondaryMuscles": [],
+    "equipment": "Körpergewicht oder Gewichtsscheibe",
+    "instructions": "Setze dich hin, lehne den Oberkörper leicht zurück und hebe die Füsse an. Drehe den Oberkörper abwechselnd nach links und rechts.",
+    "tips": [
+      "Die Drehung kommt aus dem Rumpf, nicht nur aus den Armen."
+    ]
+  },
+  {
+    "id": "c3f22224-13ed-594d-b286-b3ff3f1ff43a",
+    "name": "Unterarmcurls",
+    "muscleGroup": "FOREARMS",
+    "secondaryMuscles": [],
+    "equipment": "Kurzhanteln",
+    "instructions": "Lege die Unterarme auf die Oberschenkel, die Handgelenke ragen über die Knie. Beuge die Handgelenke nach oben und senke die Hanteln langsam ab.",
+    "tips": [
+      "Mit leichtem Gewicht und vielen Wiederholungen arbeiten."
+    ]
+  },
+  {
+    "id": "0acd4f17-7d06-52a3-a1a6-79108ef6b517",
+    "name": "Burpees",
+    "muscleGroup": "FULL_BODY",
+    "secondaryMuscles": [
+      "CHEST",
+      "QUADRICEPS",
+      "CORE",
+      "CARDIO"
+    ],
+    "equipment": "Körpergewicht",
+    "instructions": "Gehe aus dem Stand in die Hocke, springe in die Liegestützposition, mache einen Liegestütz, springe zurück in die Hocke und strecke dich mit einem Sprung.",
+    "tips": [
+      "Tempo dem eigenen Niveau anpassen.",
+      "Ohne Liegestütz und Sprung ist die Übung gelenkschonender."
+    ]
+  },
+  {
+    "id": "e915edd3-6c80-5dc9-9907-bf95c62a2838",
+    "name": "Kettlebell Swing",
+    "muscleGroup": "FULL_BODY",
+    "secondaryMuscles": [
+      "GLUTES",
+      "HAMSTRINGS",
+      "CORE",
+      "SHOULDERS"
+    ],
+    "equipment": "Kettlebell",
+    "instructions": "Stehe etwas weiter als schulterbreit. Schwinge die Kettlebell zwischen den Beinen nach hinten und strecke dann explosiv die Hüfte, sodass sie bis auf Brusthöhe schwingt.",
+    "tips": [
+      "Die Kraft kommt aus der Hüfte, nicht aus den Armen.",
+      "Der Rücken bleibt gerade."
+    ]
+  },
+  {
+    "id": "bba9816b-c217-527e-9fd5-7583facb0209",
+    "name": "Laufen",
+    "muscleGroup": "CARDIO",
+    "secondaryMuscles": [
+      "QUADRICEPS",
+      "CALVES",
+      "HAMSTRINGS"
+    ],
+    "equipment": "Laufschuhe",
+    "instructions": "Starte locker und finde ein Tempo, bei dem du noch in ganzen Sätzen sprechen kannst. Erfasse die Dauer als Satz.",
+    "tips": [
+      "Umfang langsam steigern, höchstens rund zehn Prozent pro Woche.",
+      "Lockere Läufe sind die Basis, harte Einheiten die Ausnahme."
+    ]
+  },
+  {
+    "id": "942315e4-7ba9-5df6-bee4-a8ccdc6e847b",
+    "name": "Radfahren",
+    "muscleGroup": "CARDIO",
+    "secondaryMuscles": [
+      "QUADRICEPS",
+      "GLUTES",
+      "CALVES"
+    ],
+    "equipment": "Velo oder Ergometer",
+    "instructions": "Stelle den Sattel so ein, dass das Knie am tiefsten Punkt leicht gebeugt bleibt. Fahre mit gleichmässiger Trittfrequenz und erfasse die Dauer als Satz.",
+    "tips": [
+      "Eine Trittfrequenz von 80 bis 90 Umdrehungen pro Minute schont die Knie."
+    ]
+  },
+  {
+    "id": "26ab88f2-8499-5669-a44a-6a102bd4e2a7",
+    "name": "Rudergerät",
+    "muscleGroup": "CARDIO",
+    "secondaryMuscles": [
+      "BACK",
+      "QUADRICEPS",
+      "CORE"
+    ],
+    "equipment": "Rudergerät",
+    "instructions": "Drücke dich zuerst mit den Beinen ab, lehne dann den Oberkörper leicht zurück und ziehe den Griff zum unteren Brustkorb. Kehre in umgekehrter Reihenfolge zurück.",
+    "tips": [
+      "Reihenfolge merken: Beine, Rumpf, Arme und wieder zurück.",
+      "Der Rücken bleibt gerade."
+    ]
+  },
+  {
+    "id": "4d8cbf52-122f-5021-bcce-3345d71eebe2",
+    "name": "Seilspringen",
+    "muscleGroup": "CARDIO",
+    "secondaryMuscles": [
+      "CALVES",
+      "SHOULDERS"
+    ],
+    "equipment": "Springseil",
+    "instructions": "Springe locker auf den Fussballen und drehe das Seil aus den Handgelenken. Erfasse die Dauer als Satz.",
+    "tips": [
+      "Nur wenige Zentimeter hoch springen.",
+      "In Intervallen arbeiten, zum Beispiel 30 Sekunden springen und 30 Sekunden Pause."
+    ]
+  }
+]

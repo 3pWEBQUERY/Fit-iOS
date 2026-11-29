@@ -1,0 +1,101 @@
+# Fit – Fitness-, Abnehm- und Gesundheits-App
+
+Monorepo mit zwei Teilen und einem gemeinsamen Backend:
+
+- `apps/web` – Next.js: Landing Page (`/`), Admin (`/admin`), REST-API (`/api/v1`). Läuft auf Railway.
+- `apps/ios` – native iOS-App (SwiftUI, iOS 17+), offline-fähig, synchronisiert mit der API.
+- `content/` – Übungsbibliothek und Guides als JSON. Quelle für den Erstimport ins Backend **und** für den Offline-Start der iOS-App.
+- `.railway/railway.ts` – Infrastruktur (Railway IaC).
+
+«Fit» ist ein Arbeitsname. Umbenennen: `apps/web/src/lib/brand.ts` und `apps/ios/project.yml`.
+
+## Grundsätze
+
+- Quelle der Wahrheit ist Railway Postgres. SwiftData ist nur Cache und Offline-Puffer.
+- Kein Platzhalter-Code, keine TODOs, keine Mock-Daten in Produktionspfaden. Beispieldaten nur über `prisma/seed.ts`.
+- UI, Texte und Seed-Daten auf Deutsch in Schweizer Schreibweise («ss», nie «ß», Guillemets «…»).
+- Keine bezahlten Dritt-APIs, keine externen Auth-, Analytics- oder Food-Dienste. Erlaubt: Railway, Apple-Frameworks, Open Source. In der iOS-App keine Drittanbieter-Pakete.
+- Secrets nie ins Repo. `apps/web/.env.example` aktuell halten.
+- Vor dem Verwenden von Framework-APIs die aktuelle Doku lesen: Next.js liegt in `apps/web/node_modules/next/dist/docs/`, Railway unter `https://docs.railway.com/<slug>.md`.
+
+## Befehle
+
+Alle Befehle aus dem Repository-Root, sofern nicht anders angegeben.
+
+| Zweck | Befehl |
+| --- | --- |
+| Abhängigkeiten | `pnpm install` |
+| Entwicklung | `pnpm dev` (und `pnpm --filter web dev:s3` für den lokalen S3-Emulator) |
+| Typecheck | `pnpm typecheck` |
+| Lint | `pnpm lint` |
+| Unit-/Integrationstests | `pnpm test` (Vitest, braucht Postgres, siehe unten) |
+| E2E-Tests | `pnpm test:e2e` (Playwright, startet App und S3-Emulator selbst) |
+| Build | `pnpm build` |
+| Migration anlegen | `pnpm db:migrate -- --name <name>` |
+| Beispieldaten | `pnpm db:seed` |
+| Railway-Plan | `railway config plan` / `railway config apply` |
+| iOS-Projekt erzeugen | `cd apps/ios && xcodegen generate` |
+| iOS bauen und testen | `xcodebuild -project apps/ios/Fit.xcodeproj -scheme Fit -destination 'platform=iOS Simulator,name=iPhone 16' build test` |
+
+### Lokale Datenbank
+
+Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev` und `fit_test` (Standard: `127.0.0.1:5433`, Benutzer `postgres`, ohne Passwort). `DATABASE_URL` steht in `apps/web/.env`, die Test-Datenbank in `TEST_DATABASE_URL` (Standard siehe `apps/web/tests/support/test-env.ts`). Die Erweiterung `pg_trgm` muss installierbar sein.
+
+## Web-Stack
+
+- Next.js 16 (App Router, TypeScript strict, Turbopack) mit `cacheComponents` und `partialPrefetching`. Middleware heisst in Next 16 `proxy.ts`.
+  - Alles, was Cookies, Header oder die Datenbank liest, liegt hinter einer `<Suspense>`-Grenze (in der Regel `loading.tsx`).
+  - Dynamische GET-Route-Handler ohne Request-Zugriff rufen zuerst `await connection()` auf.
+- Tailwind CSS 4, shadcn/ui (Stil `radix-nova`, Komponenten in `src/components/ui`), Systemschrift (SF Pro auf Apple-Geräten), keine Webfonts.
+- Prisma 7 mit `@prisma/adapter-pg`. Der Client wird nach `src/generated/prisma` generiert (nicht eingecheckt). `prisma.config.ts` lädt `.env` selbst. Die Version ist auf 7.10.1 fixiert, weil das npm-Tag `latest` von `prisma` auf einen 8.0-Release-Candidate zeigt.
+- Zod 4 für jede Eingabe (API, Server Actions, Umgebungsvariablen in `src/lib/env.ts`).
+- pnpm-Workspace; `prisma` und `tsx` sind bewusst `dependencies`, weil der Pre-Deploy-Schritt sie im Laufzeit-Image braucht.
+
+## Architekturentscheide
+
+### Datenmodell und Sync
+
+- Jede synchronisierte Tabelle hat `id` (UUID vom Client), `userId`, `createdAt`, `updatedAt`, `deletedAt` (Soft Delete) und `rev`.
+- Ein Postgres-Trigger (`sync_touch`, Migration `sync_rev_and_search`) setzt bei jedem INSERT/UPDATE `rev = nextval('sync_rev_seq')` und `updatedAt = now()`. Damit vergibt immer der Server `updatedAt`, egal ob API, Admin oder Skript schreibt. Neue synchronisierte Tabellen müssen den Trigger in ihrer Migration erhalten.
+- `GET /api/v1/sync/pull?cursor=` liefert alle Zeilen mit `rev > cursor` (inkl. Admin-Änderungen und Löschungen als Tombstones). Der Cursor ist die höchste gelieferte `rev`.
+- Damit kein Schreibvorgang «unter dem Cursor durchrutscht», nehmen alle Schreiber (Push, Admin) in ihrer Transaktion einen Advisory Lock pro Nutzer, der Pull denselben Lock geteilt (`src/lib/sync/lock.ts`).
+- Konflikte: Last-Write-Wins pro Datensatz nach Eingang beim Server. Ausnahme: Löschungen gewinnen. Ein Upsert auf eine gelöschte Zeile wird abgelehnt und der Client erhält den Tombstone.
+- `FoodEntry` speichert einen Nährwert-Snapshot für die erfasste Menge (nicht pro 100 g). Ändert der Admin nur die Gramm, wird skaliert; ändert er das Lebensmittel, wird aus dessen 100-g-Werten neu berechnet (`src/lib/nutrition.ts`).
+- `Food`: `CUSTOM` gehört einer Person (`userId`), `ADMIN` und `OFF` sind global (`userId = NULL`). OFF-Snapshots haben eine deterministische ID (UUIDv5 aus dem Barcode), damit App und Server ohne Abgleich dieselbe Zeile treffen.
+- HealthKit-Rohdaten verlassen das Gerät nie. Challenges werden deshalb serverseitig aus synchronisierten Daten berechnet (Tracking-Tage, Wasserziel-Tage, Workouts, Trainingsvolumen).
+- Kalendertage (`date`) sind zeitzonenlose `DATE`-Spalten; die API überträgt sie als `YYYY-MM-DD`.
+
+### Auth
+
+- App: `POST /api/v1/auth/device` legt ein anonymes Konto an und gibt ein Bearer-Token zurück (Keychain). Optional «Mit Apple anmelden»; das Identity-Token wird gegen Apples JWKS geprüft (`jose`).
+- Admin: E-Mail und Passwort, argon2id (`@node-rs/argon2`), httpOnly-Cookie, Login-Rate-Limit.
+- Beide Sitzungsarten liegen in `Session`; gespeichert wird nur der SHA-256-Hash des Tokens.
+- Rate-Limits liegen in Postgres (`RateLimit`), damit sie über Neustarts und Replikate hinweg gelten.
+
+### Bilder
+
+- Der Bucket ist privat. Upload: `POST /uploads/presign` → presigned PUT (Content-Type und Content-Length signiert, nur JPEG/PNG/WebP/HEIC, max. 10 MB) → Client lädt direkt hoch → `POST /uploads/confirm` prüft Grösse und Dateisignatur und setzt `Media.status = READY`.
+- Auslieferung: `/api/media/[id]` prüft die Berechtigung und leitet per 302 auf eine presigned GET-URL (5 Minuten gültig).
+- Der Admin lädt aus dem Browser direkt in den Bucket; die nötige CORS-Regel setzt der Pre-Deploy-Schritt.
+- Lokal und in Tests ersetzt `tests/support/s3-emulator.ts` den Bucket (Path-Style, `S3_FORCE_PATH_STYLE=true`).
+
+### Admin
+
+- Jede Admin-Mutation läuft über `adminAction()` (`src/lib/admin/action.ts`): Sitzung prüfen, Eingabe mit Zod validieren, in einer Transaktion schreiben und `AuditLog` füllen. Lesezugriffe auf Personendaten (Nutzerdetail, Export) werden ebenfalls protokolliert.
+- Listen sind serverseitig gefiltert, sortiert und paginiert; der Zustand steht in der URL.
+
+### Railway
+
+- Ein Projekt `fit` mit den Environments `production` und `staging`, je ein Service `web`, Postgres und Bucket `media`. Region EU West (`europe-west4-drams3a`), Bucket-Region `ams`.
+- Variablen nur über Variable References (siehe `.railway/railway.ts`). `ADMIN_PASSWORD` ist in Railway gesetzt (`preserve()`), nie im Repo.
+- Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: erster Admin, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
+- Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
+- Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.
+
+## Konventionen
+
+- Dateinamen in `kebab-case`, React-Komponenten in `PascalCase`, keine Default-Exports ausser dort, wo Next.js sie verlangt.
+- Server-only-Logik in `src/lib/**`; Route-Handler und Server Actions bleiben dünn.
+- API-Antworten: Erfolg als JSON-Objekt, Fehler als `{ "error": { "code": "…", "message": "…" } }` mit passendem Statuscode. `BigInt` (`rev`) wird als String übertragen.
+- Commits auf Deutsch im Imperativ, eine Phase pro Commit-Gruppe.
+- iOS: Ordner `Models`, `Views`, `ViewModels`, `Services`, `Resources`; `@Observable`, async/await, MVVM; SwiftData-Models speichern Fremdschlüssel als `UUID` (keine `@Relationship`), damit Sync-Reihenfolgen keine Rolle spielen.
