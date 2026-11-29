@@ -38,3 +38,6 @@ xcuserdata/
 *.pem
 npm-debug.log*
 .pnpm-debug.log*
+
+# Swift Package Manager (Tests der App-Logik)
+apps/ios/.build/
