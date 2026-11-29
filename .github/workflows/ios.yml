@@ -64,6 +64,15 @@ jobs:
           grep -E "error:|warning:|\*\* (BUILD|TEST) |Executed [0-9]+ tests|: failed|Testing failed" xcodebuild.log | grep -v "CoreData: " | sort -u | head -300 || true
           exit ${status:-0}
 
+      - name: Bildschirmfotos aus den Tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: /tmp/fit-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Vollständiges Protokoll
         if: failure()
         run: tail -n 200 xcodebuild.log

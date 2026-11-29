@@ -76,7 +76,11 @@ final class SwiftDataIntegrationTests: XCTestCase {
     }
 
     /// Zeigt eine Ansicht im Fenster des Test-Hosts und lässt SwiftUI arbeiten.
-    private func render(_ view: some View, for duration: Duration = .milliseconds(700)) async throws {
+    /// Mit `snapshot` landet ein Bildschirmfoto unter `/tmp/fit-screenshots`
+    /// (der Simulator schreibt ins Dateisystem des Macs; CI lädt den Ordner hoch).
+    private func render(
+        _ view: some View, for duration: Duration = .milliseconds(700), snapshot: String? = nil
+    ) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let host = UIHostingController(
             rootView: view.environment(environment).modelContainer(container)
@@ -86,6 +90,14 @@ final class SwiftDataIntegrationTests: XCTestCase {
         window.makeKeyAndVisible()
         host.view.layoutIfNeeded()
         try await Task.sleep(for: duration)
+        if let snapshot {
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let folder = URL(fileURLWithPath: "/tmp/fit-screenshots", isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? image.pngData()?.write(to: folder.appendingPathComponent("\(snapshot).png"))
+        }
         window.isHidden = true
         window.rootViewController = nil
     }
@@ -296,8 +308,8 @@ final class SwiftDataIntegrationTests: XCTestCase {
     }
 
     func testWelcomeAndSignInFormsRender() async throws {
-        try await render(WelcomeView {})
-        try await render(AuthSheet(mode: .register))
+        try await render(WelcomeView {}, for: .milliseconds(1200), snapshot: "welcome")
+        try await render(AuthSheet(mode: .register), snapshot: "konto-erstellen")
         try await render(AuthSheet(mode: .login))
         try await render(NavigationStack { PasswordResetView(email: "lena@example.ch") {} })
     }
