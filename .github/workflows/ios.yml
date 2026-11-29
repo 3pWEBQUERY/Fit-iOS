@@ -67,3 +67,26 @@ jobs:
       - name: Vollständiges Protokoll
         if: failure()
         run: tail -n 200 xcodebuild.log
+
+      - name: Absturzberichte
+        if: failure()
+        run: |
+          sleep 10
+          for report in $(ls -t ~/Library/Logs/DiagnosticReports/Fit*.ips 2>/dev/null | head -2); do
+            echo "=== $report"
+            python3 - "$report" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read()
+          header, _, body = text.partition("\n")
+          data = json.loads(body)
+          print(json.dumps(data.get("exception"), indent=1))
+          print(data.get("termination"), data.get("asi"))
+          images = data.get("usedImages", [])
+          for thread in data.get("threads", []):
+              if not thread.get("triggered"):
+                  continue
+              for frame in thread.get("frames", [])[:45]:
+                  image = images[frame["imageIndex"]].get("name", "?") if frame.get("imageIndex", -1) < len(images) else "?"
+                  print(f"  {image:28} {frame.get('symbol', '?')[:150]}")
+          PY
+          done

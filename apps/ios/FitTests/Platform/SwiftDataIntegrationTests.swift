@@ -194,22 +194,99 @@ final class SwiftDataIntegrationTests: XCTestCase {
 
     // MARK: - Outbox und Abgleich über LocalStore
 
-    func testOutboxAndSyncRoundTrip() async throws {
+    func testOutboxKeepsOrderAndRemovesProcessedOperations() throws {
         completeOnboarding()
         let food = insertFood("Eigenes Müesli", source: .custom, owned: true)
         store.markChanged(.food, id: food.id)
         let water = WaterEntryRecord(day: Day.today(), amountMl: 250)
         store.context.insert(water)
         store.markChanged(.waterEntry, id: water.id)
-        let removed = UUID()
-        store.markDeleted(.weightEntry, id: removed)
+        store.markDeleted(.weightEntry, id: UUID())
         store.save()
 
         XCTAssertEqual(store.pendingCount, 3)
         XCTAssertTrue(try store.hasPendingOperation(entity: .waterEntry, id: water.id))
-        XCTAssertEqual(try store.pendingOperations(limit: 10).map(\.entity), [.food, .waterEntry, .weightEntry])
+        XCTAssertFalse(try store.hasPendingOperation(entity: .waterEntry, id: UUID()))
+        let operations = try store.pendingOperations(limit: 10)
+        XCTAssertEqual(operations.map(\.entity), [.food, .waterEntry, .weightEntry])
+        XCTAssertEqual(try store.pendingOperations(limit: 2).count, 2)
 
-        // Der Server liefert beim Pull ein vom Admin geändertes Wasser und ein neues Lebensmittel.
+        try store.removeOperations(Array(operations.prefix(2).map(\.id)))
+        try store.commit()
+        XCTAssertEqual(try store.pendingOperations(limit: 10).map(\.entity), [.weightEntry])
+    }
+
+    func testCurrentRecordsForEveryEntity() throws {
+        completeOnboarding()
+        let own = insertFood("Eigenes Müesli", source: .custom, owned: true)
+        let global = insertFood("Apfel")
+        let recipe = RecipeRecord(name: "Birchermüesli", servings: 2)
+        store.context.insert(recipe)
+        let ingredient = RecipeIngredientRecord(recipeID: recipe.id, foodID: own.id, grams: 80, position: 0)
+        store.context.insert(ingredient)
+        let entry = FoodEntryRecord(
+            day: Day.today(), meal: .breakfast, foodName: own.name, grams: 100,
+            totals: NutrientTotals(kcal: 52, proteinG: 0.3, carbsG: 14, fatG: 0.2)
+        )
+        store.context.insert(entry)
+        let water = WaterEntryRecord(day: Day.today(), amountMl: 250)
+        store.context.insert(water)
+        let weight = WeightEntryRecord(day: Day.today(), weightKg: 72.5)
+        store.context.insert(weight)
+        let workout = WorkoutRecord(name: "Ganzkörper", day: Day.today(), startedAt: Date())
+        store.context.insert(workout)
+        let exercise = WorkoutExerciseRecord(workoutID: workout.id, exerciseID: nil, exerciseName: "Kniebeuge", position: 0)
+        store.context.insert(exercise)
+        let set = ExerciseSetRecord(workoutExerciseID: exercise.id, workoutID: workout.id, position: 0, reps: 8, weightKg: 41.25)
+        store.context.insert(set)
+        store.save()
+
+        XCTAssertNotNil(try store.currentRecord(entity: .profile, id: store.profile().id))
+        XCTAssertNotNil(try store.currentRecord(entity: .food, id: own.id))
+        // Globale Lebensmittel gehören nicht der Person und werden nie gesendet.
+        XCTAssertNil(try store.currentRecord(entity: .food, id: global.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .recipe, id: recipe.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .recipeIngredient, id: ingredient.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .foodEntry, id: entry.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .waterEntry, id: water.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .weightEntry, id: weight.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .workout, id: workout.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .workoutExercise, id: exercise.id))
+        XCTAssertNotNil(try store.currentRecord(entity: .exerciseSet, id: set.id))
+        XCTAssertNil(try store.currentRecord(entity: .workout, id: UUID()))
+        XCTAssertEqual(store.ingredients(recipeID: recipe.id).count, 1)
+        XCTAssertEqual(store.exercises(workoutID: workout.id).count, 1)
+        XCTAssertEqual(store.sets(workoutExerciseID: exercise.id).count, 1)
+    }
+
+    func testServerRowsAreAppliedAndRemoved() throws {
+        completeOnboarding()
+        var food = insertFood("Apfel").dto
+        food.id = UUID()
+        food.name = "Haferflocken"
+        try store.upsertFromServer(.food(food))
+        try store.saveCursor("42")
+        try store.commit()
+        XCTAssertEqual(store.food(id: food.id)?.name, "Haferflocken")
+        XCTAssertEqual(try store.loadCursor(), "42")
+        XCTAssertEqual(store.searchFoods("hafer").count, 1)
+
+        try store.deleteFromServer(entity: .food, id: food.id)
+        try store.commit()
+        XCTAssertNil(store.food(id: food.id))
+    }
+
+    func testSyncPushesTheOutboxAndPullsServerChanges() async throws {
+        completeOnboarding()
+        let food = insertFood("Eigenes Müesli", source: .custom, owned: true)
+        store.markChanged(.food, id: food.id)
+        let water = WaterEntryRecord(day: Day.today(), amountMl: 250)
+        store.context.insert(water)
+        store.markChanged(.waterEntry, id: water.id)
+        store.markDeleted(.weightEntry, id: UUID())
+        store.save()
+
+        // Der Server liefert beim Pull ein vom Admin angelegtes Lebensmittel.
         let transport = LoopbackTransport()
         var changes = PullResponse.Changes()
         var adminFood = food.dto
@@ -228,7 +305,15 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertEqual(store.pendingCount, 0)
         XCTAssertEqual(try store.loadCursor(), "42")
         XCTAssertEqual(store.food(id: adminFood.id)?.name, "Haferflocken")
-        XCTAssertEqual(store.searchFoods("hafer").count, 1)
+    }
+
+    /// Diagnose: Diese Abfrageform stand bis eben in `removeOperations`.
+    func testZZDiagnoseContainsPredicateOnUUID() throws {
+        store.markChanged(.waterEntry, id: UUID())
+        store.save()
+        let ids = try store.pendingOperations(limit: 10).map(\.id)
+        let items = try store.context.fetch(FetchDescriptor<OutboxItem>(predicate: #Predicate { ids.contains($0.id) }))
+        XCTAssertEqual(items.count, 1)
     }
 
     func testEnqueueEverythingAndWipe() throws {
