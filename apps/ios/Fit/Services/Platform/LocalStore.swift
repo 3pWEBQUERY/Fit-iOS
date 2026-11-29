@@ -289,11 +289,8 @@ final class LocalStore: SyncLocalStore {
 
     func removeOperations(_ ids: [UUID]) throws {
         guard !ids.isEmpty else { return }
-        // In Swift gefiltert statt mit `ids.contains` in der Abfrage; die Outbox ist klein.
-        let wanted = Set(ids)
-        for item in try context.fetch(FetchDescriptor<OutboxItem>()) where wanted.contains(item.id) {
-            context.delete(item)
-        }
+        let items = try context.fetch(FetchDescriptor<OutboxItem>(predicate: #Predicate { ids.contains($0.id) }))
+        for item in items { context.delete(item) }
     }
 
     func hasPendingOperation(entity: SyncEntity, id: UUID) throws -> Bool {

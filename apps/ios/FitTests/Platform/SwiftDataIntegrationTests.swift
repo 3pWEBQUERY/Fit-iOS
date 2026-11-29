@@ -13,8 +13,15 @@ final class SwiftDataIntegrationTests: XCTestCase {
     private var environment: AppEnvironment!
     private var store: LocalStore { environment.store }
 
+    /// Die Speicher bleiben bis zum Prozessende bestehen. In Tests gerenderte
+    /// Ansichten beobachten ihren Speicher über das Testende hinaus; wird er
+    /// freigegeben, bricht SwiftData beim nächsten Speichern ab. Die App hat
+    /// nur einen Speicher für ihre ganze Laufzeit und kennt das Problem nicht.
+    private static var retainedContainers: [ModelContainer] = []
+
     override func setUp() async throws {
         container = try FitSchema.makeContainer(inMemory: true)
+        Self.retainedContainers.append(container)
         // Kein Server: Anfragen scheitern, die App arbeitet mit lokalen Daten.
         let config = AppConfig(
             apiBaseURL: URL(string: "https://127.0.0.1:9")!,
@@ -305,15 +312,6 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertEqual(store.pendingCount, 0)
         XCTAssertEqual(try store.loadCursor(), "42")
         XCTAssertEqual(store.food(id: adminFood.id)?.name, "Haferflocken")
-    }
-
-    /// Diagnose: Diese Abfrageform stand bis eben in `removeOperations`.
-    func testZZDiagnoseContainsPredicateOnUUID() throws {
-        store.markChanged(.waterEntry, id: UUID())
-        store.save()
-        let ids = try store.pendingOperations(limit: 10).map(\.id)
-        let items = try store.context.fetch(FetchDescriptor<OutboxItem>(predicate: #Predicate { ids.contains($0.id) }))
-        XCTAssertEqual(items.count, 1)
     }
 
     func testEnqueueEverythingAndWipe() throws {
