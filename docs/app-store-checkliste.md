@@ -26,7 +26,7 @@ Punkte mit «offen» liessen sich in der Entwicklungsumgebung ohne Mac nicht pr�
 
 ## 3. Backend vor dem Start
 
-- [x] Environment `staging` in Railway (Domain `web-staging-b22ac572.up.railway.app`, eingetragen in `apps/ios/Config/Debug.xcconfig`). Staging hat eine eigene Datenbank und einen eigenen Bucket; das Admin-Passwort ist beim Duplizieren von `production` übernommen worden.
+- [x] Environment `staging` in Railway (Domain `web-staging-b22ac572.up.railway.app`; die App nutzt sie nur noch, wenn `Config/Local.xcconfig` sie setzt). Staging hat eine eigene Datenbank und einen eigenen Bucket; das Admin-Passwort ist beim Duplizieren von `production` übernommen worden.
 - [ ] Admin-Passwort ändern (Admin → Einstellungen). Das Startpasswort steht nur in Railway unter `web` → Variables → `ADMIN_PASSWORD`.
 - [ ] Admin → Einstellungen: Betreiber (Name, Postadresse) für Impressum und Datenschutzerklärung eintragen.
 - [ ] Bild-Upload im Admin gegen den echten Bucket prüfen (CORS setzt der Pre-Deploy-Schritt).

@@ -108,7 +108,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 ### iOS-App
 
 - Das Xcode-Projekt entsteht aus `apps/ios/project.yml` (XcodeGen) und ist nicht eingecheckt. Verlangt Xcode 16 oder neuer; Sprachmodus Swift 5.
-- Konfiguration über `Config/*.xcconfig` → `Info.plist` → `AppConfig`: `FIT_API_BASE_URL` (Debug = staging, Release = production), `FIT_CONTACT_EMAIL` (auch im User-Agent für Open Food Facts), `FIT_PRIVACY_VERSION` (muss zu `PRIVACY_VERSION` in `brand.ts` passen). Persönliches wie `DEVELOPMENT_TEAM` gehört in `Config/Local.xcconfig` (nicht eingecheckt).
+- Konfiguration über `Config/*.xcconfig` → `Info.plist` → `AppConfig`: `FIT_API_BASE_URL` (Debug und Release = production; staging nur über `Local.xcconfig`), `FIT_CONTACT_EMAIL` (auch im User-Agent für Open Food Facts), `FIT_PRIVACY_VERSION` (muss zu `PRIVACY_VERSION` in `brand.ts` passen). Persönliches wie `DEVELOPMENT_TEAM` gehört in `Config/Local.xcconfig` (nicht eingecheckt).
 - Zwei Schichten:
   - Kern ohne Apple-UI-Frameworks: `Fit/Models/Domain`, `Fit/Models/Sync`, `Fit/Services/Core` (Nährwerte, Kalorienziel, `Day`, UUIDv5, `APIClient`, `SyncEngine`, `OpenFoodFactsService`, Auswertungen, Markdown). `apps/ios/Package.swift` baut genau diese Ordner als `FitCore`, damit `swift test` sie ohne Xcode prüft. Dateien dort importieren nur Foundation.
   - Plattform: `Fit/Models/Store` (SwiftData), `Fit/Services/Platform` (LocalStore, SyncCoordinator, Keychain, HealthKit, Bilder), `Fit/ViewModels`, `Fit/Views`, `Fit/App`.
@@ -135,7 +135,7 @@ Tests und Entwicklung erwarten Postgres 16 mit den Datenbanken `fit_dev`, `fit_t
 - Ein Projekt `fit` mit den Environments `production` und `staging`, je ein Service `web`, Postgres und Bucket `media`. Region EU West (`europe-west4-drams3a`), Bucket-Region `ams`.
 - Variablen nur über Variable References (siehe `.railway/railway.ts`). `ADMIN_PASSWORD` ist in Railway gesetzt (`preserve()`), nie im Repo.
 - Build `pnpm --filter web build`, Start `pnpm --filter web start`, Pre-Deploy `pnpm --filter web predeploy` (= `prisma migrate deploy` + `scripts/predeploy.ts`: Admin-Konto abgleichen, Bibliotheks-Import falls leer, Kontakt-Einstellung, Bucket-CORS).
-- `production` und `staging` haben getrennte Datenbanken. Debug-Builds der App sprechen mit `staging`, Release-Builds mit `production`. Der Admin zeigt die Umgebung als Abzeichen (`RAILWAY_ENVIRONMENT_NAME`, `src/lib/environment.ts`), die App im Profil unter «Server» (`FIT_ENVIRONMENT`).
+- `production` und `staging` haben getrennte Datenbanken. Die App spricht in allen Builds mit `production`, damit Inhalte nur einmal im Admin gepflegt werden; `staging` dient nur noch dem Prüfen neuer Server-Stände (Rauchtests) und lässt sich für einen Build über `Config/Local.xcconfig` wählen. Der Admin zeigt die Umgebung als Abzeichen (`RAILWAY_ENVIRONMENT_NAME`, `src/lib/environment.ts`), die App im Profil unter «Server» (`FIT_ENVIRONMENT`).
 - Watch-Patterns am Dienst `web`: Nur Änderungen unter `apps/web/**`, `content/**` und an den pnpm-Dateien lösen ein Deployment aus.
 - Healthcheck `/api/health` (200 nur bei erreichbarer Datenbank; Bucket-Status wird mitgeliefert).
 - Railway liest `.railway/` nicht beim Deploy; Änderungen wirken erst nach `railway config apply`.

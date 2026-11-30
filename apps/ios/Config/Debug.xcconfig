@@ -1,6 +1,12 @@
-#include "Shared.xcconfig"
-
-// Basis-URL der API für Debug-Builds (Environment «staging»).
+// Debug-Builds sprechen wie Release-Builds mit «production», damit App und
+// Admin überall dieselben Daten zeigen (Wunsch der Betreiberin).
+// Zum Testen gegen «staging» in Config/Local.xcconfig überschreiben:
+//   FIT_ENVIRONMENT = staging
+//   FIT_API_BASE_URL = https:/$()/web-staging-b22ac572.up.railway.app
 // «$()» verhindert, dass xcconfig «//» als Kommentar liest.
-FIT_ENVIRONMENT = staging
-FIT_API_BASE_URL = https:/$()/web-staging-b22ac572.up.railway.app
+FIT_ENVIRONMENT = production
+FIT_API_BASE_URL = https:/$()/web-production-44fc6f77.up.railway.app
+
+// Am Ende, damit Local.xcconfig (über Shared.xcconfig eingebunden) die Werte
+// oben überschreiben kann.
+#include "Shared.xcconfig"

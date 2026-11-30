@@ -1,7 +1,7 @@
 import Foundation
 
 /// Konfiguration aus Info.plist. Die Werte kommen aus den xcconfig-Dateien
-/// (Debug = staging, Release = production).
+/// (Debug und Release = production; staging nur über `Local.xcconfig`).
 struct AppConfig: Sendable {
     let apiBaseURL: URL
     let appName: String
@@ -10,7 +10,7 @@ struct AppConfig: Sendable {
     /// Fassung der Datenschutzerklärung, der im Onboarding zugestimmt wird.
     let privacyVersion: String
     /// Umgebung des Servers: `production` oder `staging`. Beide haben eigene
-    /// Daten; Debug-Builds sprechen mit Staging.
+    /// Daten. Alle Builds sprechen mit `production`, sofern `Local.xcconfig` nichts anderes setzt.
     var environmentName = "production"
 
     var isProduction: Bool { environmentName == "production" }
