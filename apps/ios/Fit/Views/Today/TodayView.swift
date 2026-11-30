@@ -16,8 +16,18 @@ struct TodayView: View {
     }
 }
 
+/// Wann «Heute» Apple Health laufend abfragt.
+private struct HealthPolling: Equatable {
+    let connected: Bool
+    let active: Bool
+}
+
 private struct TodayContent: View {
+    /// So oft liest «Heute» Apple Health neu, solange die Ansicht offen ist.
+    private static let healthRefreshInterval = Duration.seconds(30)
+
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
     @Query private var entries: [FoodEntryRecord]
     @Query private var water: [WaterEntryRecord]
     @Query private var workouts: [WorkoutRecord]
@@ -123,6 +133,16 @@ private struct TodayContent: View {
             await stories.load(environment: environment)
         }
         .task(id: profile?.storyScopeRaw) { await stories.load(environment: environment) }
+        // Schritte und Aktivkalorien laufend nachführen, solange «Heute» sichtbar ist.
+        .task(id: HealthPolling(connected: profile?.healthKitEnabled == true, active: scenePhase == .active)) {
+            guard profile?.healthKitEnabled == true, scenePhase == .active else { return }
+            await environment.health.refresh()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.healthRefreshInterval)
+                if Task.isCancelled { break }
+                await environment.health.refresh()
+            }
+        }
         .sheet(isPresented: $model.showsShareComposer) {
             ShareCardComposerView(initialKind: .macros)
         }

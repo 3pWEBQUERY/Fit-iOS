@@ -153,6 +153,8 @@ struct ProfileView: View {
                         environment.store.save()
                         if enabled {
                             Task { await environment.health.requestAuthorization() }
+                        } else {
+                            environment.health.stopObserving()
                         }
                     }
             } header: {
