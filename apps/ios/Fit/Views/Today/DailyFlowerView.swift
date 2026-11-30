@@ -38,6 +38,8 @@ extension DailyMetric {
         }
     }
 
+    private static let healthOffText = "Apple Health nicht verbunden"
+
     /// «1340 von 2680 kcal» bzw. ein Hinweis, warum es keinen Wert gibt.
     var valueText: String {
         switch kind {
@@ -51,17 +53,20 @@ extension DailyMetric {
             guard let value, let goal else { return "–" }
             return "\(Format.liters(milliliters: Int(value))) von \(Format.liters(milliliters: Int(goal))) l"
         case .steps:
-            guard let value, let goal else { return "Apple Health nicht verbunden" }
+            guard let value, let goal else { return note == .healthOff ? Self.healthOffText : "Noch keine Daten heute" }
             return "\(Format.count(value)) von \(Format.count(goal))"
         case .training:
             guard let value, let goal else { return "–" }
             if value >= goal, value > 0 { return "Heute erledigt" }
             return goal > 1 || value > 0 ? "\(Format.count(value)) von \(Format.count(goal)) Sätzen" : "Noch kein Training"
         case .activeEnergy:
-            guard let value, let goal else { return "Apple Health nicht verbunden" }
+            guard let value, let goal else { return note == .healthOff ? Self.healthOffText : "Keine Daten in Health" }
+            if note == .estimated {
+                return "ca. \(Format.kcal(value)) von \(Format.kcal(goal)) kcal (aus Schritten geschätzt)"
+            }
             return "\(Format.kcal(value)) von \(Format.kcal(goal)) kcal"
         case .sleep:
-            guard let value, let goal else { return "Keine Schlafdaten" }
+            guard let value, let goal else { return note == .healthOff ? Self.healthOffText : "Keine Schlafdaten" }
             return "\(Format.hours(value)) von \(Format.hours(goal)) h"
         }
     }
@@ -197,6 +202,8 @@ struct DailyFlowerView: View {
 /// Wert; Antippen hebt das zugehörige Blatt hervor.
 struct DailyFlowerCard: View {
     let metrics: [DailyMetric]
+    /// Gesetzt, solange Apple Health verfügbar, aber nicht eingeschaltet ist.
+    var onConnectHealth: (() -> Void)?
     @State private var selection: DailyMetric.Kind?
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -236,6 +243,16 @@ struct DailyFlowerCard: View {
                     .accessibilityLabel(metric.accessibilityText)
                     .accessibilityAddTraits(selection == metric.kind ? .isSelected : [])
                 }
+            }
+
+            if let onConnectHealth {
+                Button(action: onConnectHealth) {
+                    Label("Apple Health verbinden", systemImage: "heart.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityHint("Zeigt Schritte, Aktivkalorien und Schlaf in der Grafik")
             }
         }
         .card()

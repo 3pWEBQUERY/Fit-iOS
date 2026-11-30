@@ -23,6 +23,7 @@ private struct TodayContent: View {
     @Query private var workouts: [WorkoutRecord]
     @Query private var sets: [ExerciseSetRecord]
     @Query private var profiles: [ProfileRecord]
+    @Query(sort: \WeightEntryRecord.day, order: .reverse) private var weights: [WeightEntryRecord]
     @State private var model = TodayViewModel()
     @State private var stories = StoriesViewModel()
     @State private var showsProfile = false
@@ -39,15 +40,19 @@ private struct TodayContent: View {
 
     /// Kennzahlen der Tagesgrafik. Werte aus Apple Health nur, wenn es verbunden ist.
     private func metrics(for summary: DaySummary) -> [DailyMetric] {
-        let health = profile?.healthKitEnabled == true ? environment.health.today : nil
+        let connected = profile?.healthKitEnabled == true
+        let health = connected ? environment.health.today : nil
         let workoutIDs = Set(workouts.map(\.id))
         let todaysSets = sets.filter { workoutIDs.contains($0.workoutID) }
         return DailyMetrics.make(
             summary: summary,
             proteinGoalG: profile?.proteinGoalG,
+            healthConnected: connected,
             steps: health?.steps,
             activeEnergyKcal: health?.activeEnergyKcal,
             sleepHours: health?.sleepHours,
+            weightKg: weights.first?.weightKg ?? health?.latestWeightKg,
+            heightCm: profile?.heightCm,
             completedSets: todaysSets.filter(\.completed).count,
             plannedSets: todaysSets.count,
             finishedWorkouts: workouts.filter(\.isFinished).count
@@ -55,6 +60,14 @@ private struct TodayContent: View {
     }
 
     private var profile: ProfileRecord? { profiles.first }
+
+    /// Schaltet Apple Health ein und lässt iOS nach dem Zugriff fragen.
+    private func connectHealth() {
+        guard let profile else { return }
+        profile.healthKitEnabled = true
+        environment.store.save()
+        Task { await environment.health.requestAuthorization() }
+    }
 
     private var summary: DaySummary {
         StatsCalculator.daySummary(
@@ -71,7 +84,10 @@ private struct TodayContent: View {
             VStack(spacing: 16) {
                 SyncStatusBanner()
                 StoryRail(model: stories) { model.showsShareComposer = true }
-                DailyFlowerCard(metrics: metrics(for: summary))
+                DailyFlowerCard(
+                    metrics: metrics(for: summary),
+                    onConnectHealth: environment.health.isAvailable && profile?.healthKitEnabled != true ? connectHealth : nil
+                )
                 CalorieCard(summary: summary, health: profile?.healthKitEnabled == true ? environment.health.today : nil)
                 MacroCard(summary: summary, profile: profile)
                 WaterCard(

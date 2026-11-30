@@ -290,6 +290,49 @@ final class SwiftDataIntegrationTests: XCTestCase {
         XCTAssertTrue(transport.requests.contains { $0.url?.path == "/api/v1/auth/logout" })
     }
 
+    func testSignOutKeepsTheAppleHealthSwitchOfThisDevice() async throws {
+        completeOnboarding()
+        store.profile().healthKitEnabled = true
+        store.profile().displayName = "Lena"
+        store.save()
+
+        await environment.sync.signOut()
+
+        // Kontodaten sind weg, der Schalter für Apple Health gehört zum Gerät und bleibt.
+        let profile = store.profile()
+        XCTAssertTrue(profile.healthKitEnabled)
+        XCTAssertNil(profile.displayName)
+        XCTAssertNil(profile.onboardingCompletedAt)
+    }
+
+    func testDailyChartNamesWhyAHealthValueIsMissing() async throws {
+        completeOnboarding()
+        store.context.insert(WeightEntryRecord(day: Day.today(), weightKg: 70))
+        store.save()
+        let summary = DaySummary(consumed: NutrientTotals(kcal: 500, proteinG: 30, carbsG: 50, fatG: 10), calorieGoal: 2000, waterMl: 500, waterGoalMl: 2000)
+        let connected = DailyMetrics.make(
+            summary: summary, proteinGoalG: 120, healthConnected: true, steps: 6000, activeEnergyKcal: nil,
+            sleepHours: nil, weightKg: 70, heightCm: 170, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        let energy = try XCTUnwrap(connected.first { $0.kind == .activeEnergy })
+        XCTAssertTrue(energy.valueText.contains("geschätzt"), energy.valueText)
+        XCTAssertFalse(connected.contains { $0.valueText.contains("nicht verbunden") })
+        try await render(
+            ScrollView { DailyFlowerCard(metrics: connected).padding(16) }.background(Theme.screenBackground),
+            snapshot: "heute-health-verbunden"
+        )
+
+        let off = DailyMetrics.make(
+            summary: summary, proteinGoalG: 120, healthConnected: false, steps: nil, activeEnergyKcal: nil,
+            sleepHours: nil, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        XCTAssertEqual(off.filter { $0.valueText == "Apple Health nicht verbunden" }.count, 3)
+        try await render(
+            ScrollView { DailyFlowerCard(metrics: off, onConnectHealth: {}).padding(16) }.background(Theme.screenBackground),
+            snapshot: "heute-health-aus"
+        )
+    }
+
     func testPasswordResetRequestsCodeThenSignsIn() async throws {
         transport.route("/api/v1/auth/password/forgot", data: Data(#"{"sent":true}"#.utf8))
         transport.route("/api/v1/auth/password/reset", data: accountJSON)

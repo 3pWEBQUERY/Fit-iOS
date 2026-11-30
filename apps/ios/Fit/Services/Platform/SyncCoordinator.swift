@@ -142,7 +142,7 @@ final class SyncCoordinator {
         scheduled?.cancel()
         keychain.setToken(nil)
         images.removeEverything()
-        store.wipePersonalData()
+        wipeKeepingDeviceSettings()
         lastSyncAt = nil
         accountBlocked = false
         accountEndedNotice = true
@@ -161,11 +161,22 @@ final class SyncCoordinator {
         try? await api.logout()
         keychain.setToken(nil)
         images.removeEverything()
-        store.wipePersonalData()
+        wipeKeepingDeviceSettings()
         pendingChanges = 0
         lastSyncAt = nil
         accountBlocked = false
         status = .idle
+    }
+
+    /// Entfernt die Daten des Kontos. Was zum Gerät gehört und nicht zum Konto,
+    /// bleibt: Der Zugriff auf Apple Health ist in iOS weiterhin erteilt.
+    private func wipeKeepingDeviceSettings() {
+        let healthKitEnabled = store.profile().healthKitEnabled
+        store.wipePersonalData()
+        if healthKitEnabled {
+            store.profile().healthKitEnabled = true
+            store.save()
+        }
     }
 
     /// Übernimmt ein Konto nach Registrierung, Anmeldung oder Wiederherstellung:

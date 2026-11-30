@@ -49,6 +49,48 @@ final class DailyMetricsTests: XCTestCase {
         XCTAssertEqual(overall, (0.5 + 0.5 + 0) / 3, accuracy: 0.0001)
     }
 
+    func testConnectedHealthWithoutActiveEnergyEstimatesFromSteps() {
+        // Health verbunden, Schritte da, aber keine Aktivkalorien (z. B. ohne Apple Watch).
+        let metrics = DailyMetrics.make(
+            summary: summary(), proteinGoalG: 180, healthConnected: true, steps: 8000, activeEnergyKcal: nil,
+            sleepHours: nil, weightKg: 70, heightCm: 170, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        let energy = metric(.activeEnergy, in: metrics)
+        // 8000 Schritte × 0,7055 m = 5,644 km × 70 kg × 0,5 kcal ≈ 198 kcal.
+        XCTAssertEqual(energy.value, 198)
+        XCTAssertEqual(energy.note, .estimated)
+        XCTAssertTrue(energy.isAvailable)
+        XCTAssertEqual(metric(.sleep, in: metrics).note, .noData)
+        XCTAssertNil(metric(.steps, in: metrics).note)
+
+        // Ein echter Wert aus Health hat Vorrang und trägt keinen Hinweis.
+        let measured = DailyMetrics.make(
+            summary: summary(), proteinGoalG: 180, healthConnected: true, steps: 8000, activeEnergyKcal: 310,
+            sleepHours: 7, weightKg: 70, heightCm: 170, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        XCTAssertEqual(metric(.activeEnergy, in: measured).value, 310)
+        XCTAssertNil(metric(.activeEnergy, in: measured).note)
+    }
+
+    func testHealthSwitchedOffIsNamedAsSuchAndNeverEstimated() {
+        let metrics = DailyMetrics.make(
+            summary: summary(), proteinGoalG: 180, healthConnected: false, steps: nil, activeEnergyKcal: nil,
+            sleepHours: nil, weightKg: 70, heightCm: 170, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        for kind in [DailyMetric.Kind.steps, .activeEnergy, .sleep] {
+            XCTAssertEqual(metric(kind, in: metrics).note, .healthOff)
+            XCTAssertFalse(metric(kind, in: metrics).isAvailable)
+        }
+        // Ohne Gewicht oder ohne Schritte gibt es keine Schätzung.
+        XCTAssertNil(ActiveEnergyEstimator.kcal(steps: 5000, weightKg: 0, heightCm: 170))
+        let noSteps = DailyMetrics.make(
+            summary: summary(), proteinGoalG: 180, healthConnected: true, steps: nil, activeEnergyKcal: nil,
+            sleepHours: nil, weightKg: 70, heightCm: 170, completedSets: 0, plannedSets: 0, finishedWorkouts: 0
+        )
+        XCTAssertEqual(metric(.activeEnergy, in: noSteps).note, .noData)
+        XCTAssertNil(metric(.activeEnergy, in: noSteps).value)
+    }
+
     func testFinishedWorkoutCountsAsFullTraining() {
         let metrics = DailyMetrics.make(
             summary: summary(), proteinGoalG: 180, steps: nil, activeEnergyKcal: nil, sleepHours: nil,
