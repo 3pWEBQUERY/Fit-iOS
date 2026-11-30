@@ -1,0 +1,11 @@
+// Gemeinsame Einstellungen für alle Konfigurationen.
+// Umbenennen der App: FIT_DISPLAY_NAME hier und APP_NAME in apps/web/src/lib/brand.ts.
+
+FIT_DISPLAY_NAME = Fit
+FIT_CONTACT_EMAIL = a.sulschani@icloud.com
+// Fassung der Datenschutzerklärung; muss zu PRIVACY_VERSION in apps/web/src/lib/brand.ts passen.
+FIT_PRIVACY_VERSION = 2026-11-29
+
+// Optional und nicht eingecheckt: persönliche Einstellungen wie
+// DEVELOPMENT_TEAM für Builds auf einem Gerät.
+#include? "Local.xcconfig"

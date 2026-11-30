@@ -36,7 +36,10 @@ const PRODUCTION_DOMAINS: string[] = [];
 export default defineRailway((ctx) => {
   const production = ctx.environment === "production";
 
-  const db = postgres("postgres", { region: SERVICE_REGION });
+  // Volume-Backups (täglich und wöchentlich) sind am Volume-Mount des Dienstes
+  // «Postgres» aktiviert. Der Datenbank-Helper kennt dafür kein Feld; die
+  // Einstellung lebt in Railway und wird von `config apply` nicht angetastet.
+  const db = postgres("Postgres", { region: SERVICE_REGION });
   const media = bucket("media", { region: BUCKET_REGION });
 
   const web = service("web", {
@@ -45,7 +48,17 @@ export default defineRailway((ctx) => {
       // Entwicklungs-Branch. Nach dem ersten Merge: production → "main".
       branch: "claude/serene-hawking-4bd4ro",
     }),
-    build: "pnpm --filter web build",
+    build: {
+      buildCommand: "pnpm --filter web build",
+      // Nur Änderungen an der Web-App lösen ein Deployment aus, nicht an der iOS-App.
+      watchPatterns: [
+        "apps/web/**",
+        "content/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+      ],
+    },
     start: "pnpm --filter web start",
     preDeploy: "pnpm --filter web predeploy",
     healthcheck: "/api/health",
@@ -65,6 +78,15 @@ export default defineRailway((ctx) => {
       CONTACT_EMAIL: "a.sulschani@icloud.com",
       ADMIN_EMAIL: "a.sulschani@icloud.com",
       ADMIN_PASSWORD: preserve(),
+      // E-Mail-Versand für «Passwort vergessen» (Resend). Beide Werte werden in
+      // Railway gesetzt; ohne sie ist das Zurücksetzen per E-Mail nicht verfügbar.
+      RESEND_API_KEY: preserve(),
+      MAIL_FROM: preserve(),
+      // Push-Mitteilungen (APNs). Die drei Werte werden in Railway gesetzt; ohne
+      // sie versendet der Server keine Mitteilungen.
+      APNS_KEY_ID: preserve(),
+      APNS_TEAM_ID: preserve(),
+      APNS_PRIVATE_KEY: preserve(),
     },
   });
 

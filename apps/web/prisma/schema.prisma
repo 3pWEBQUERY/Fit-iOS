@@ -95,6 +95,35 @@ enum PostKind {
   WATER_STREAK
   WEIGHT_MILESTONE
   WORKOUT
+  // Freigeschalteter Erfolg (payload.key)
+  ACHIEVEMENT
+  // Ergebnis oder Zwischenstand eines Wettkampfs (duelId)
+  DUEL
+}
+
+enum StoryScope {
+  // Nur Storys von Konten, denen die Person folgt (und die eigenen)
+  FOLLOWING
+  EVERYONE
+}
+
+enum PushScope {
+  OFF
+  // Mitteilungen zu Beiträgen von Konten, denen die Person folgt
+  FOLLOWING
+  EVERYONE
+}
+
+enum DuelStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  CANCELLED
+}
+
+enum PushEnvironment {
+  SANDBOX
+  PRODUCTION
 }
 
 enum ChallengeMetric {
@@ -142,6 +171,12 @@ model User {
   // nach «Mit Apple anmelden».
   appleSub    String? @unique
 
+  // Anmeldung mit E-Mail und Passwort (optional). Die Adresse ist klein
+  // geschrieben gespeichert; das Passwort nur als argon2id-Hash.
+  email             String?   @unique
+  passwordHash      String?
+  passwordChangedAt DateTime?
+
   // Profil
   birthYear     Int?
   sex           Sex?
@@ -157,6 +192,11 @@ model User {
   waterGoalMl     Int?
   weightGoalKg    Float?
 
+  // Community: Profilbild, Auswahl der Storys und Push-Mitteilungen
+  avatarId   String?    @db.Uuid
+  storyScope StoryScope @default(FOLLOWING)
+  pushScope  PushScope  @default(FOLLOWING)
+
   // Einwilligung (nDSG/DSGVO) und Onboarding
   consentAt             DateTime?
   consentVersion        String?
@@ -167,6 +207,7 @@ model User {
   blockedReason String?
 
   sessions          Session[]
+  passwordResets    PasswordReset[]
   foods             Food[]                   @relation("FoodOwner")
   createdFoods      Food[]                   @relation("FoodCreator")
   recipes           Recipe[]
@@ -177,7 +218,8 @@ model User {
   workouts          Workout[]
   workoutExercises  WorkoutExercise[]
   exerciseSets      ExerciseSet[]
-  media             Media[]
+  media             Media[]                  @relation("MediaOwner")
+  avatar            Media?                   @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
   posts             Post[]
   comments          Comment[]
   likes             Like[]
@@ -186,6 +228,13 @@ model User {
   reportsAgainst    Report[]                 @relation("ReportedUser")
   blocksCreated     Block[]                  @relation("Blocker")
   blocksReceived    Block[]                  @relation("Blocked")
+  following         Follow[]                 @relation("Follower")
+  followers         Follow[]                 @relation("Following")
+  storyViews        StoryView[]
+  achievements      Achievement[]
+  duelsCreated      Duel[]                   @relation("DuelCreator")
+  duelsReceived     Duel[]                   @relation("DuelOpponent")
+  pushDevices       PushDevice[]
 
   @@index([rev])
   @@index([createdAt])
@@ -212,11 +261,29 @@ model Session {
   @@index([lastUsedAt])
 }
 
+/// Einmal-Code für «Passwort vergessen». Gespeichert wird nur der Hash.
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model AdminUser {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
   name         String
   passwordHash String
+  // Hash des zuletzt übernommenen ADMIN_PASSWORD. Ändert sich die Variable,
+  // setzt der Pre-Deploy-Schritt das Passwort neu (siehe bootstrap-admin.ts).
+  envPasswordHash String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   lastLoginAt  DateTime?
@@ -557,21 +624,25 @@ model Post {
   // Kennzahlen der Share-Card (z. B. kcal, Protein, Streak-Tage).
   payload     Json?
   challengeId String?  @db.Uuid
+  duelId      String?  @db.Uuid
 
   // Von der Moderation ausgeblendet.
   hiddenAt     DateTime?
   hiddenReason String?
 
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  image     Media?     @relation(fields: [imageId], references: [id], onDelete: SetNull)
-  challenge Challenge? @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  image     Media?      @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  challenge Challenge?  @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  duel      Duel?       @relation(fields: [duelId], references: [id], onDelete: SetNull)
   comments  Comment[]
   likes     Like[]
   reports   Report[]
+  views     StoryView[]
 
   @@index([createdAt])
   @@index([userId])
   @@index([challengeId])
+  @@index([duelId])
 }
 
 model Comment {
@@ -682,6 +753,88 @@ model Block {
   @@index([blockedId])
 }
 
+/// Wer wem folgt. Bestimmt Storys und Push-Mitteilungen.
+model Follow {
+  followerId  String   @db.Uuid
+  followingId String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@index([followerId, createdAt])
+}
+
+/// Gesehene Story-Einträge. Eine Story ist eine Sicht auf Beiträge der letzten 24 Stunden.
+model StoryView {
+  viewerId String   @db.Uuid
+  postId   String   @db.Uuid
+  viewedAt DateTime @default(now())
+
+  viewer User @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([viewerId, postId])
+  @@index([postId])
+}
+
+/// Freigeschalteter Erfolg. Synchronisiert; pro Konto und Schlüssel höchstens einer.
+model Achievement {
+  id        String    @id @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  rev       BigInt    @default(0)
+
+  key        String
+  unlockedAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, rev])
+}
+
+/// Wettkampf zwischen zwei Konten. Der Stand wird aus synchronisierten Daten
+/// im Zeitraum berechnet; «beendet» ergibt sich aus ACTIVE und dem Enddatum.
+model Duel {
+  id        String   @id @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creatorId   String          @db.Uuid
+  opponentId  String          @db.Uuid
+  metric      ChallengeMetric
+  startDate   DateTime        @db.Date
+  endDate     DateTime        @db.Date
+  status      DuelStatus      @default(PENDING)
+  respondedAt DateTime?
+
+  creator  User   @relation("DuelCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  opponent User   @relation("DuelOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
+  posts    Post[]
+
+  @@index([creatorId, createdAt])
+  @@index([opponentId, createdAt])
+}
+
+/// Gerät für Push-Mitteilungen (APNs). Das Token gehört immer genau einem Konto.
+model PushDevice {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  token       String          @unique
+  environment PushEnvironment
+  createdAt   DateTime        @default(now())
+  lastSeenAt  DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 // ───────────────────────── Sonstiges ─────────────────────────
 
 model Media {
@@ -690,7 +843,8 @@ model Media {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  // Eigentümer (App) bzw. hochladender Admin. Genau eines der beiden ist gesetzt.
+  // Eigentümerin/Eigentümer (darf das Bild in der App sehen) und, falls im
+  // Admin hochgeladen, der hochladende Admin.
   userId      String? @db.Uuid
   adminUserId String? @db.Uuid
 
@@ -702,7 +856,7 @@ model Media {
   access      MediaAccess @default(PRIVATE)
   confirmedAt DateTime?
 
-  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User?       @relation("MediaOwner", fields: [userId], references: [id], onDelete: Cascade)
   foods       Food[]
   recipes     Recipe[]
   foodEntries FoodEntry[]
@@ -710,6 +864,7 @@ model Media {
   guides      Guide[]
   posts       Post[]
   challenges  Challenge[]
+  avatarOf    User[]      @relation("UserAvatar")
 
   @@index([userId])
   @@index([status, createdAt])

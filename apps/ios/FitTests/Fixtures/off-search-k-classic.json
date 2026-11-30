@@ -1,0 +1,50 @@
+{
+ "hits": [
+  {
+   "code": "4063367013751",
+   "brands": [
+    "xx:k-classic"
+   ],
+   "quantity": "4 x 150 g",
+   "product_name": "K-Classic fettarmer Joghurt mild",
+   "product_name_de": "K-Classic fettarmer Joghurt mild",
+   "_score": 12.067562
+  },
+  {
+   "code": "4337185143670",
+   "brands": [
+    "xx:k-classic"
+   ],
+   "quantity": "150 g",
+   "serving_quantity": 150.0,
+   "serving_size": "150 g",
+   "product_name": "K Classic Sahne-Joghurt mild",
+   "product_name_de": "K Classic Sahne-Joghurt mild",
+   "generic_name_de": "Sahne-Joghurt mild Pfirsich-Maracuja",
+   "_score": 11.878449
+  },
+  {
+   "code": "4337185502033",
+   "brands": [
+    "xx:k-classic"
+   ],
+   "quantity": "175g",
+   "product_name": "K-Classic Johgurt Banane & Schokoflakes",
+   "product_name_de": "K-Classic Johgurt Banane & Schokoflakes",
+   "generic_name_de": "157g Joghurt mit Bananenzubereitung + 18g Schoko-Flakes",
+   "_score": 11.5089035
+  },
+  {
+   "code": "7613269686040",
+   "quantity": "500 g",
+   "serving_quantity": 150.0,
+   "serving_size": "150 g",
+   "product_name": "Yogourt Classic",
+   "product_name_de": "Joghurt Classic",
+   "_score": 10.936012
+  }
+ ],
+ "page": 1,
+ "page_size": 4,
+ "count": 17
+}

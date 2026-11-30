@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>$(FIT_DISPLAY_NAME)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Mit der Kamera scannst du Barcodes von Lebensmitteln und nimmst Fotos deiner Mahlzeiten auf.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Damit sicherst du deine Share-Cards in deiner Fotomediathek.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Die App liest Schritte, Aktivkalorien, Schlaf und Gewicht aus Apple Health und zeigt sie dir an. Diese Daten bleiben auf deinem Gerät.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Die App schreibt dein erfasstes Gewicht in Apple Health, wenn du das erlaubst.</string>
+	<key>FitAPIBaseURL</key>
+	<string>$(FIT_API_BASE_URL)</string>
+	<key>FitEnvironment</key>
+	<string>$(FIT_ENVIRONMENT)</string>
+	<key>FitContactEmail</key>
+	<string>$(FIT_CONTACT_EMAIL)</string>
+	<key>FitPrivacyVersion</key>
+	<string>$(FIT_PRIVACY_VERSION)</string>
+</dict>
+</plist>

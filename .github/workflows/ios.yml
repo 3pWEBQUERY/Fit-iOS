@@ -1,0 +1,116 @@
+# Baut die iOS-App und führt ihre Tests im Simulator aus.
+name: iOS
+
+on:
+  push:
+    paths:
+      - "apps/ios/**"
+      - "content/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Bauen und testen
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode-Version
+        run: xcodebuild -version
+
+      - name: XcodeGen bereitstellen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: Projekt erzeugen
+        run: xcodegen generate
+
+      - name: Simulator wählen
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          def version(key):
+              return [int(part) for part in key.rsplit("iOS-", 1)[-1].split("-") if part.isdigit()]
+          keys = sorted((key for key in runtimes if "SimRuntime.iOS-" in key), key=version, reverse=True)
+          phones = [device for key in keys for device in runtimes[key] if device["name"].startswith("iPhone")]
+          print(phones[0]["udid"] if phones else "")
+          ')
+          test -n "$udid" || { echo "Kein iPhone-Simulator gefunden"; xcrun simctl list devices available; exit 1; }
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Bauen und testen
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Fit.xcodeproj \
+            -scheme Fit \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            build test > xcodebuild.log 2>&1 || status=$?
+          # Kompakte Zusammenfassung: Fehler, Testergebnis, Abschlusszeile.
+          grep -E "error:|warning:|\*\* (BUILD|TEST) |Executed [0-9]+ tests|: failed|Testing failed" xcodebuild.log | grep -v "CoreData: " | sort -u | head -300 || true
+          exit ${status:-0}
+
+      - name: Bildschirmfotos aus den Tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: /tmp/fit-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Verkleinert ins Protokoll, damit sich die Bilder auch ohne Zugriff auf
+      # den Artefakt-Speicher ansehen lassen.
+      - name: Bildschirmfotos im Protokoll
+        if: always()
+        working-directory: /tmp
+        run: |
+          for shot in /tmp/fit-screenshots/*.png; do
+            [ -f "$shot" ] || continue
+            name=$(basename "$shot" .png)
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$shot" --out "/tmp/$name.jpg" >/dev/null
+            echo "=== SCREENSHOT $name BEGIN"
+            base64 -i "/tmp/$name.jpg" | fold -w 4000
+            echo "=== SCREENSHOT $name END"
+          done
+
+      - name: Vollständiges Protokoll
+        if: failure()
+        run: tail -n 200 xcodebuild.log
+
+      - name: Absturzberichte
+        if: failure()
+        run: |
+          sleep 10
+          for report in $(ls -t ~/Library/Logs/DiagnosticReports/Fit*.ips 2>/dev/null | head -2); do
+            echo "=== $report"
+            python3 - "$report" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read()
+          header, _, body = text.partition("\n")
+          data = json.loads(body)
+          print(json.dumps(data.get("exception"), indent=1))
+          print(data.get("termination"), data.get("asi"))
+          images = data.get("usedImages", [])
+          for thread in data.get("threads", []):
+              if not thread.get("triggered"):
+                  continue
+              for frame in thread.get("frames", [])[:45]:
+                  image = images[frame["imageIndex"]].get("name", "?") if frame.get("imageIndex", -1) < len(images) else "?"
+                  print(f"  {image:28} {frame.get('symbol', '?')[:150]}")
+          PY
+          done

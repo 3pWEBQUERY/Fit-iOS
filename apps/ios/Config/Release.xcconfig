@@ -1,0 +1,7 @@
+#include "Shared.xcconfig"
+
+// Basis-URL der API für Release-Builds (Environment «production»).
+// Mit eigener Domain: hier und PRODUCTION_DOMAINS in .railway/railway.ts anpassen.
+// «$()» verhindert, dass xcconfig «//» als Kommentar liest.
+FIT_ENVIRONMENT = production
+FIT_API_BASE_URL = https:/$()/web-production-44fc6f77.up.railway.app
