@@ -314,6 +314,30 @@ final class SwiftDataIntegrationTests: XCTestCase {
         try await render(NavigationStack { PasswordResetView(email: "lena@example.ch") {} })
     }
 
+    func testOnboardingStepsRenderWithTheirPhotos() async throws {
+        try await render(OnboardingView(onBack: {}), for: .milliseconds(900), snapshot: "onboarding-start")
+
+        let activity = OnboardingViewModel()
+        activity.step = .activity
+        activity.activity = .moderate
+        try await render(OnboardingView(model: activity), snapshot: "onboarding-aktivitaet")
+
+        let plan = OnboardingViewModel()
+        plan.consentGiven = true
+        plan.heightText = "168"
+        plan.weightText = "62"
+        plan.step = .goal
+        plan.next()
+        XCTAssertEqual(plan.step, .plan)
+        XCTAssertNotNil(plan.calorieGoal)
+        try await render(OnboardingView(model: plan), snapshot: "onboarding-vorschlag")
+        try await render(OnboardingView(model: { let body = OnboardingViewModel(); body.step = .body; return body }()))
+        // Jeder Schritt hat sein Foto im Asset-Katalog.
+        for name in ["WelcomeHero", "OnboardingWelcome", "OnboardingBody", "OnboardingActivity", "OnboardingGoal", "OnboardingPlan"] {
+            XCTAssertNotNil(UIImage(named: name), name)
+        }
+    }
+
     // MARK: - Erfolge
 
     func testReachingTheWaterGoalUnlocksAndQueuesACelebration() throws {

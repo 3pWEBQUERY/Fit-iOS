@@ -104,14 +104,7 @@ struct WelcomeView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(.white)
-                        .background(
-                            LinearGradient(
-                                colors: [Color(red: 0.39, green: 0.25, blue: 0.91), Color(red: 0.78, green: 0.2, blue: 0.56)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        )
+                        .background(Theme.ctaGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
 
                 SignInWithAppleButton(.continue) { request in

@@ -22,6 +22,13 @@ enum Theme {
         endAngle: .degrees(270)
     )
 
+    /// Hauptknopf auf Startseite und im Onboarding.
+    static let ctaGradient = LinearGradient(
+        colors: [Color(red: 0.39, green: 0.25, blue: 0.91), Color(red: 0.78, green: 0.2, blue: 0.56)],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
+
     static let heroGradient = LinearGradient(
         colors: [protein, fat, carbs],
         startPoint: .topLeading,
