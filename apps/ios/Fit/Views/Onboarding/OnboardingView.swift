@@ -109,25 +109,44 @@ struct OnboardingView: View {
             .accessibilityHidden(true)
     }
 
-    private var continueBar: some View {
-        Button {
-            if model.step == .plan {
-                model.finish(environment: environment)
-            } else {
-                model.next()
-            }
-        } label: {
-            Text(model.step == .plan ? "Los geht's" : "Weiter")
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .foregroundStyle(.white)
-                .background(Theme.ctaGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    /// Sagt, was noch fehlt, solange der Knopf gesperrt ist.
+    private var missingHint: String? {
+        guard !model.canContinue else { return nil }
+        switch model.step {
+        case .welcome: return "Bestätige oben die Einwilligung, um fortzufahren."
+        case .body: return "Trage Grösse und Gewicht ein, um fortzufahren."
+        case .activity, .goal, .plan: return nil
         }
-        .buttonStyle(.plain)
-        .disabled(!model.canContinue)
-        .opacity(model.canContinue ? 1 : 0.4)
+    }
+
+    private var continueBar: some View {
+        VStack(spacing: 8) {
+            if let missingHint {
+                Text(missingHint)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button {
+                if model.step == .plan {
+                    model.finish(environment: environment)
+                } else {
+                    model.next()
+                }
+            } label: {
+                Text(model.step == .plan ? "Los geht's" : "Weiter")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .foregroundStyle(.white)
+                    .background(Theme.ctaGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.canContinue)
+            .opacity(model.canContinue ? 1 : 0.4)
+        }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
         .background(.bar)
     }
 
